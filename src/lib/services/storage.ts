@@ -1,11 +1,13 @@
 import { dataProvider } from "@/lib/repositories/dataProvider";
 import type {
   Achievement,
+  InterviewPrepData,
   MockInterview,
   Note,
   Problem,
   Project,
   Settings,
+  SkillTopic,
   Stage,
   StudyGoal,
   StudySession,
@@ -21,6 +23,8 @@ export const storageKeys = {
   notes: "notes",
   settings: "settings",
   roadmap: "roadmap",
+  skills: "skills",
+  interviewPrep: "interview-prep",
 } as const;
 
 const defaultGoal: StudyGoal = {
@@ -67,4 +71,10 @@ export const storage = {
 
   getRoadmap: (fallback: Stage[]) => dataProvider.get<Stage[]>(storageKeys.roadmap, fallback),
   saveRoadmap: (roadmap: Stage[]) => dataProvider.set(storageKeys.roadmap, roadmap),
+
+  getSkills: () => dataProvider.get<SkillTopic[]>(storageKeys.skills, []),
+  saveSkills: (skills: SkillTopic[]) => dataProvider.set(storageKeys.skills, skills),
+
+  getInterviewPrep: () => dataProvider.get<InterviewPrepData>(storageKeys.interviewPrep, { weakAreas: "", companyNotes: "" }),
+  saveInterviewPrep: (data: InterviewPrepData) => dataProvider.set(storageKeys.interviewPrep, data),
 };

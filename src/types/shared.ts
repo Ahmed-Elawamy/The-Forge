@@ -70,15 +70,34 @@ export interface Project {
   title: string;
   status: "not-started" | "in-progress" | "completed";
   completedAt?: string;
+  technologies: string[];
+  progress: number;
+  notes?: string;
 }
 
 export interface Problem {
   id: string;
   title: string;
+  platform: string;
+  topic: string;
   difficulty: Difficulty;
   status: "unsolved" | "solved" | "review";
   solvedAt?: string;
+  notes?: string;
 }
+
+// ─── Skills Tracking ─────────────────────────────────────────────────────────
+
+export type SkillCategory = string; // e.g. "dsa" | "algorithms" | "architecture" | "react" | ...
+
+export interface SkillTopic {
+  id: string;
+  title: string;
+  category: SkillCategory;
+  status: "not-started" | "in-progress" | "completed";
+}
+
+// ─── Interview Prep ──────────────────────────────────────────────────────────
 
 export interface MockInterview {
   id: string;
@@ -86,6 +105,13 @@ export interface MockInterview {
   completedAt?: string;
   score?: number;
 }
+
+export interface InterviewPrepData {
+  weakAreas: string;
+  companyNotes: string;
+}
+
+// ─── General ─────────────────────────────────────────────────────────────────
 
 export interface Achievement {
   id: string;

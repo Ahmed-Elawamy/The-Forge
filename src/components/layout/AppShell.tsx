@@ -11,6 +11,7 @@ interface AppShellProps {
   subtitle?: string;
   currentStreak?: number;
   showRightPanel?: boolean;
+  headerAction?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -19,6 +20,7 @@ export function AppShell({
   subtitle,
   currentStreak = 0,
   showRightPanel = true,
+  headerAction,
   children,
 }: AppShellProps) {
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
@@ -31,6 +33,7 @@ export function AppShell({
         <Topbar
           title={title}
           subtitle={subtitle}
+          headerAction={headerAction}
           onToggleRightPanel={
             showRightPanel ? () => setIsRightPanelOpen((v) => !v) : undefined
           }

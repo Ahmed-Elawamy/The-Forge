@@ -33,8 +33,24 @@ export class LocalStorageProvider implements DataProvider {
     try {
       const raw = window.localStorage.getItem(this.fullKey(key));
       if (raw === null) return fallback;
-      return JSON.parse(raw) as T;
+      const parsed = JSON.parse(raw) as unknown;
+
+      // Structural recovery: if we expected an array but got something else,
+      // or expected an object but got an array, fall back to the default.
+      // This prevents partial corruption from silently poisoning the app.
+      if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+      if (
+        typeof fallback === "object" &&
+        fallback !== null &&
+        !Array.isArray(fallback) &&
+        (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+      ) {
+        return fallback;
+      }
+
+      return parsed as T;
     } catch {
+      // JSON.parse failure — return safe default
       return fallback;
     }
   }

@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 interface TopbarProps {
   title: string;
   subtitle?: string;
+  headerAction?: React.ReactNode;
   onToggleRightPanel?: () => void;
 }
 
-export function Topbar({ title, subtitle, onToggleRightPanel }: TopbarProps) {
+export function Topbar({ title, subtitle, headerAction, onToggleRightPanel }: TopbarProps) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-canvas/95 px-4 backdrop-blur lg:px-6">
       <div className="min-w-0">
@@ -22,6 +23,7 @@ export function Topbar({ title, subtitle, onToggleRightPanel }: TopbarProps) {
       </div>
 
       <div className="flex items-center gap-2">
+        {headerAction && <div className="mr-2">{headerAction}</div>}
         <button
           className="hidden items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-ink-tertiary transition-colors hover:bg-surface-hover sm:flex"
           aria-label="البحث في EngineerOS"

@@ -1,11 +1,34 @@
+"use client";
+
 import { Binary } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { ComingSoon } from "@/components/shared/ComingSoon";
+import { SkillTracker } from "@/features/skills/components/SkillTracker";
 
-export default function DsaPage() {
+const DSA_TOPICS = [
+  "Arrays",
+  "Strings",
+  "Hash Tables",
+  "Stack",
+  "Queue",
+  "Linked List",
+  "Trees",
+  "Graphs",
+  "Heap",
+  "Recursion",
+  "Backtracking",
+  "Dynamic Programming"
+];
+
+export default function DSAPage() {
   return (
-    <AppShell title="DSA" subtitle="Data structures progress and interview readiness." showRightPanel={false}>
-      <ComingSoon icon={Binary} title="DSA" description="Per-topic tracking for Arrays, Strings, Trees, Graphs, DP and more, each with completion and interview readiness, is coming next." />
+    <AppShell 
+      title="Data Structures" 
+      subtitle="تتبع تقدمك في هياكل البيانات (DSA)." 
+      showRightPanel={false}
+    >
+      <div className="mx-auto max-w-3xl">
+        <SkillTracker category="dsa" defaultTopics={DSA_TOPICS} />
+      </div>
     </AppShell>
   );
 }

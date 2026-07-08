@@ -20,7 +20,7 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EngineerOS",
+  title: "Forge",
   description:
     "A personal operating system for a Front-End Engineer's learning journey.",
 };
