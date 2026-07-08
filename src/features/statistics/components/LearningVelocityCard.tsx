@@ -55,6 +55,17 @@ export function LearningVelocityCard({ data, isLoading }: LearningVelocityCardPr
       ? `~${data.estimatedWeeksLeft} أسبوع`
       : `~${(data.estimatedWeeksLeft / 52).toFixed(1)} سنة`;
 
+  const getExpectedCompletionDate = () => {
+    if (data.estimatedWeeksLeft === 0 || data.estimatedWeeksLeft === Infinity) return "بالوتيرة الحالية";
+    const targetDate = new Date();
+    targetDate.setDate(targetDate.getDate() + data.estimatedWeeksLeft * 7);
+    return `تاريخ الانتهاء المتوقع: ${targetDate.toLocaleDateString("ar-EG", {
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    })}`;
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -94,7 +105,7 @@ export function LearningVelocityCard({ data, isLoading }: LearningVelocityCardPr
         <VelocityRow
           icon={<CalendarClock className="h-4 w-4" />}
           label="الوقت المقدر للانتهاء"
-          description="بالوتيرة الحالية"
+          description={getExpectedCompletionDate()}
           value={etaText}
         />
       </CardContent>

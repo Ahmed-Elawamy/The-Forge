@@ -2,16 +2,22 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Progress } from "@/components/ui/progress";
 import { ModuleAccordion } from "@/features/roadmap/components/ModuleAccordion";
-import type { LessonStatus, Stage } from "@/types/shared";
+import type { LessonStatus, Stage, WorkflowStepType } from "@/types/shared";
 
 export function StageCard({
   stage,
   index,
   onLessonStatusChange,
+  onWorkflowStepComplete,
+  onCompleteReview,
+  onPostponeReview,
 }: {
   stage: Stage;
   index: number;
   onLessonStatusChange: (lessonId: string, status: LessonStatus) => void;
+  onWorkflowStepComplete: (lessonId: string, stepId: WorkflowStepType) => void;
+  onCompleteReview: (lessonId: string) => void;
+  onPostponeReview: (lessonId: string) => void;
 }) {
   const totalLessons = stage.modules.reduce((sum, m) => sum + m.lessons.length, 0);
   const completedLessons = stage.modules.reduce(
@@ -55,6 +61,9 @@ export function StageCard({
                 module={module}
                 defaultOpen={stage.status === "in-progress"}
                 onLessonStatusChange={onLessonStatusChange}
+                onWorkflowStepComplete={onWorkflowStepComplete}
+                onCompleteReview={onCompleteReview}
+                onPostponeReview={onPostponeReview}
               />
             ))}
           </div>

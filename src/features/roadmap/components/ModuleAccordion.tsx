@@ -6,16 +6,22 @@ import { AnimatePresence, motion } from "framer-motion";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { LessonItem } from "@/features/roadmap/components/LessonItem";
 import { cn } from "@/lib/utils";
-import type { LessonStatus, Module } from "@/types/shared";
+import type { LessonStatus, Module, WorkflowStepType } from "@/types/shared";
 
 export function ModuleAccordion({
   module,
   defaultOpen = false,
   onLessonStatusChange,
+  onWorkflowStepComplete,
+  onCompleteReview,
+  onPostponeReview,
 }: {
   module: Module;
   defaultOpen?: boolean;
   onLessonStatusChange: (lessonId: string, status: LessonStatus) => void;
+  onWorkflowStepComplete: (lessonId: string, stepId: WorkflowStepType) => void;
+  onCompleteReview: (lessonId: string) => void;
+  onPostponeReview: (lessonId: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const completedCount = module.lessons.filter((l) => l.status === "completed").length;
@@ -53,7 +59,14 @@ export function ModuleAccordion({
           >
             <div className="flex flex-col gap-2 border-t border-border p-3">
               {module.lessons.map((lesson) => (
-                <LessonItem key={lesson.id} lesson={lesson} onStatusChange={onLessonStatusChange} />
+                <LessonItem
+                  key={lesson.id}
+                  lesson={lesson}
+                  onStatusChange={onLessonStatusChange}
+                  onWorkflowStepComplete={onWorkflowStepComplete}
+                  onCompleteReview={onCompleteReview}
+                  onPostponeReview={onPostponeReview}
+                />
               ))}
             </div>
           </motion.div>

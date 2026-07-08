@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, CheckCircle2, FolderCheck, Mic, TrendingUp, BookOpenCheck, Layers } from "lucide-react";
+import { Clock, CheckCircle2, FolderCheck, Mic, TrendingUp, BookOpenCheck, Layers, RotateCcw } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { Button } from "@/components/ui/button";
 import { StatCard } from "@/features/dashboard/components/StatCard";
 import { QuickResume } from "@/features/dashboard/components/QuickResume";
 import { GoalTracker } from "@/features/dashboard/components/GoalTracker";
@@ -11,6 +12,8 @@ import { WeeklyActivityChart } from "@/features/dashboard/components/WeeklyActiv
 import { AnalyticsService } from "@/lib/services/analytics";
 import { buildDashboardSnapshot } from "@/features/dashboard/services/dashboardStats";
 import { defaultRoadmap } from "@/features/roadmap/data/defaultRoadmap";
+import { storage } from "@/lib/services/storage";
+import { completeLessonReview, postponeLessonReview } from "@/features/roadmap/utils/progress";
 import type { DashboardSnapshot } from "@/features/dashboard/types";
 
 const emptyDashboard: DashboardSnapshot = buildDashboardSnapshot({
@@ -42,6 +45,28 @@ export default function DashboardPage() {
     };
   }, []);
 
+  const handleCompleteReview = async (lessonId: string) => {
+    const [roadmap, sessions] = await Promise.all([
+      storage.getRoadmap(defaultRoadmap),
+      storage.getStudySessions()
+    ]);
+    const next = completeLessonReview(roadmap, lessonId, sessions);
+    await storage.saveRoadmap(next);
+    const snapshot = await AnalyticsService.getDashboardSnapshot();
+    setData(snapshot);
+  };
+
+  const handlePostponeReview = async (lessonId: string) => {
+    const [roadmap, sessions] = await Promise.all([
+      storage.getRoadmap(defaultRoadmap),
+      storage.getStudySessions()
+    ]);
+    const next = postponeLessonReview(roadmap, lessonId, sessions);
+    await storage.saveRoadmap(next);
+    const snapshot = await AnalyticsService.getDashboardSnapshot();
+    setData(snapshot);
+  };
+
   return (
     <AppShell
       title="لوحة التحكم"
@@ -54,6 +79,43 @@ export default function DashboardPage() {
           module={data.currentModule}
           lesson={data.currentLesson}
         />
+
+        {data.reviewsPending && data.reviewsPending.length > 0 && (
+          <div className="rounded-lg border border-warning/20 bg-warning/5 p-4 flex flex-col gap-3">
+            <div className="flex items-center gap-2 text-warning font-semibold text-[13px]">
+              <RotateCcw className="h-4 w-4 animate-spin-slow" />
+              <span>مراجعات مستحقة اليوم (Spaced Repetition)</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {data.reviewsPending.map((review) => (
+                <div key={review.id} className="rounded-lg border border-border-subtle bg-surface-raised/50 p-3 flex flex-col justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-semibold text-ink-primary truncate">{review.title}</p>
+                    <p className="text-[10px] text-ink-tertiary truncate mt-0.5">{review.stageTitle}</p>
+                    <p className="text-[10px] text-warning font-medium mt-1">التكرار #{review.reviewIteration}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="bg-warning hover:bg-warning/80 text-canvas font-medium text-[10px] h-7 px-3 flex-1"
+                      onClick={() => handleCompleteReview(review.id)}
+                    >
+                      تمت المراجعة
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-warning/30 hover:bg-warning/10 text-warning font-medium text-[10px] h-7 px-3"
+                      onClick={() => handlePostponeReview(review.id)}
+                    >
+                      تأجيل
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard

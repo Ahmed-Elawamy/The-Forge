@@ -16,21 +16,46 @@ export interface Resource {
   type: "article" | "video" | "docs" | "repo";
 }
 
+export type WorkflowStepType = "study" | "exercises" | "problem-solving" | "mini-project" | "review" | "mock-interview";
+
+export interface WorkflowStep {
+  id: WorkflowStepType;
+  label: string;
+  status: "locked" | "not-started" | "completed";
+  completionPercentage: number; // 0 or 100
+}
+
 export interface Lesson {
   id: string;
   title: string;
+  parentId: string; // Module ID
+  order: number;
   status: LessonStatus;
-  difficulty: Difficulty;
-  estimatedMinutes: number;
+  estimatedHours: number;
+  actualHours: number;
+  completionPercentage: number;
+  prerequisites: string[]; // List of Lesson IDs that must be completed first
+  workflow: WorkflowStep[];
+  
+  // Spaced repetition properties
+  reviewIteration: number;
+  reviewDate?: string;      // YYYY-MM-DD
+  completionDate?: string;  // YYYY-MM-DD
   notes?: string;
-  resources: Resource[];
+  resources?: Resource[];
 }
 
 export interface Module {
   id: string;
   title: string;
   description: string;
+  parentId: string; // Stage ID
+  order: number;
   status: LessonStatus;
+  estimatedHours: number;
+  actualHours: number;
+  completionPercentage: number;
+  prerequisites: string[]; // List of Module IDs that must be completed first
   lessons: Lesson[];
 }
 
@@ -38,7 +63,13 @@ export interface Stage {
   id: string;
   title: string;
   description: string;
+  parentId: null;
+  order: number;
   status: LessonStatus;
+  estimatedHours: number;
+  actualHours: number;
+  completionPercentage: number;
+  prerequisites: string[]; // List of Stage IDs that must be completed first
   modules: Module[];
 }
 
@@ -124,7 +155,17 @@ export interface Note {
   title: string;
   body: string;
   tags: string[];
+  pinned?: boolean;
+  favorite?: boolean;
+  createdAt: string;
   updatedAt: string;
+  // Optional lesson-level linkage
+  lessonId?: string;
+  lessonTitle?: string;
+  moduleId?: string;
+  moduleTitle?: string;
+  stageId?: string;
+  stageTitle?: string;
 }
 
 export interface Settings {

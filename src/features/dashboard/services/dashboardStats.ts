@@ -110,5 +110,18 @@ export function buildDashboardSnapshot(params: {
       monthly: { id: "monthly", label: "هذا الشهر", current: monthHours, target: params.goal.targetStudyHours * 30, unit: "h" },
     },
     weeklyActivity: weeklyActivity(params.sessions, now),
+    reviewsPending: params.roadmap.flatMap(stage =>
+      stage.modules.flatMap(module =>
+        module.lessons
+          .filter(lesson => lesson.status === "needs-review")
+          .map(lesson => ({
+            id: lesson.id,
+            title: lesson.title,
+            stageTitle: stage.title,
+            reviewIteration: lesson.reviewIteration,
+            reviewDate: lesson.reviewDate
+          }))
+      )
+    )
   };
 }

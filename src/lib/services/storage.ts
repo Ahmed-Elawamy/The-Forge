@@ -25,6 +25,7 @@ export const storageKeys = {
   roadmap: "roadmap",
   skills: "skills",
   interviewPrep: "interview-prep",
+  lastLessonId: "last-lesson-id",
 } as const;
 
 const defaultGoal: StudyGoal = {
@@ -77,4 +78,7 @@ export const storage = {
 
   getInterviewPrep: () => dataProvider.get<InterviewPrepData>(storageKeys.interviewPrep, { weakAreas: "", companyNotes: "" }),
   saveInterviewPrep: (data: InterviewPrepData) => dataProvider.set(storageKeys.interviewPrep, data),
+
+  getLastLessonId: () => dataProvider.get<string | null>(storageKeys.lastLessonId, null),
+  saveLastLessonId: (id: string) => dataProvider.set(storageKeys.lastLessonId, id),
 };

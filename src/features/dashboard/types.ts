@@ -39,4 +39,11 @@ export interface DashboardSnapshot {
     monthly: GoalProgress;
   };
   weeklyActivity: { day: string; hours: number }[];
+  reviewsPending: {
+    id: string;
+    title: string;
+    stageTitle: string;
+    reviewIteration: number;
+    reviewDate?: string;
+  }[];
 }
