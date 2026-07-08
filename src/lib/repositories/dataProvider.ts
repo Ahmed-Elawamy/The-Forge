@@ -1,5 +1,5 @@
 /**
- * DataProvider is the single seam between "where EngineerOS data lives"
+ * DataProvider is the single seam between "where Forge data lives"
  * and "how features read/write it".
  *
  * Today `LocalStorageProvider` is the only implementation, and every
@@ -19,36 +19,50 @@ const isBrowser = typeof window !== "undefined";
 
 export class LocalStorageProvider implements DataProvider {
   private namespace: string;
+  private legacyNamespace = "engineeros";
 
-  constructor(namespace = "engineeros") {
+  constructor(namespace = "forge") {
     this.namespace = namespace;
   }
 
-  private fullKey(key: string) {
-    return `${this.namespace}:${key}`;
+  private fullKey(key: string, namespace: string = this.namespace) {
+    return `${namespace}:${key}`;
+  }
+
+  private getStorageKeys(key: string): string[] {
+    if (this.namespace === this.legacyNamespace) {
+      return [this.fullKey(key)];
+    }
+
+    return [this.fullKey(key), this.fullKey(key, this.legacyNamespace)];
   }
 
   async get<T>(key: string, fallback: T): Promise<T> {
     if (!isBrowser) return fallback;
     try {
-      const raw = window.localStorage.getItem(this.fullKey(key));
-      if (raw === null) return fallback;
-      const parsed = JSON.parse(raw) as unknown;
+      for (const storageKey of this.getStorageKeys(key)) {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw === null) continue;
 
-      // Structural recovery: if we expected an array but got something else,
-      // or expected an object but got an array, fall back to the default.
-      // This prevents partial corruption from silently poisoning the app.
-      if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
-      if (
-        typeof fallback === "object" &&
-        fallback !== null &&
-        !Array.isArray(fallback) &&
-        (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-      ) {
-        return fallback;
+        const parsed = JSON.parse(raw) as unknown;
+
+        // Structural recovery: if we expected an array but got something else,
+        // or expected an object but got an array, fall back to the default.
+        // This prevents partial corruption from silently poisoning the app.
+        if (Array.isArray(fallback) && !Array.isArray(parsed)) continue;
+        if (
+          typeof fallback === "object" &&
+          fallback !== null &&
+          !Array.isArray(fallback) &&
+          (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+        ) {
+          continue;
+        }
+
+        return parsed as T;
       }
 
-      return parsed as T;
+      return fallback;
     } catch {
       // JSON.parse failure — return safe default
       return fallback;
@@ -58,7 +72,9 @@ export class LocalStorageProvider implements DataProvider {
   async set<T>(key: string, value: T): Promise<void> {
     if (!isBrowser) return;
     try {
-      window.localStorage.setItem(this.fullKey(key), JSON.stringify(value));
+      for (const storageKey of this.getStorageKeys(key)) {
+        window.localStorage.setItem(storageKey, JSON.stringify(value));
+      }
     } catch {
       // Storage can fail (quota, private mode) — fail silently, UI keeps
       // working from in-memory state until the next successful write.

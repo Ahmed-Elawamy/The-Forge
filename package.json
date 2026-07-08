@@ -1,8 +1,8 @@
 {
-  "name": "engineeros",
+  "name": "forge",
   "version": "0.1.0",
   "private": true,
-  "description": "EngineerOS — a personal operating system for a Front-End Engineer's learning journey.",
+  "description": "Forge — a personal operating system for a Front-End Engineer's learning journey.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

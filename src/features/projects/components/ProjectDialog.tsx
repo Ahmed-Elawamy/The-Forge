@@ -67,7 +67,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSave }: ProjectDi
         <div className="grid gap-4 p-4">
           <div className="grid gap-1">
             <label className="text-xs font-medium text-ink-secondary">اسم المشروع</label>
-            <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="مثال: EngineerOS" />
+            <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="مثال: Forge" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1">

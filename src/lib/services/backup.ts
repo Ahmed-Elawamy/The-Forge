@@ -1,7 +1,7 @@
 /**
  * BackupService
  *
- * Handles all data-portability concerns for EngineerOS:
+ * Handles all data-portability concerns for Forge:
  *   - exportData()  — serialise every entity into a versioned JSON file
  *   - importData()  — parse, validate and restore a backup
  *   - resetData()   — wipe all known storage keys
@@ -195,7 +195,7 @@ export const BackupService = {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `engineeros-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.download = `forge-backup-${new Date().toISOString().slice(0, 10)}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
   },
@@ -224,7 +224,7 @@ export const BackupService = {
     if (typeof parsed.version !== "number") {
       return {
         ok: false,
-        error: "الملف غير صالح — لا توجد حقل version. هل هذا ملف نسخ احتياطي EngineerOS؟",
+        error: "الملف غير صالح — لا توجد حقل version. هل هذا ملف نسخ احتياطي Forge؟",
       };
     }
 

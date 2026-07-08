@@ -26,7 +26,7 @@ export function Topbar({ title, subtitle, headerAction, onToggleRightPanel }: To
         {headerAction && <div className="mr-2">{headerAction}</div>}
         <button
           className="hidden items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-ink-tertiary transition-colors hover:bg-surface-hover sm:flex"
-          aria-label="البحث في EngineerOS"
+          aria-label="البحث في Forge"
         >
           <Search className="h-3.5 w-3.5" />
           <span>بحث</span>

@@ -20,7 +20,7 @@ export function Sidebar({ currentStreak }: SidebarProps) {
           <Terminal className="h-3.5 w-3.5" strokeWidth={2.5} />
         </div>
         <span className="font-display text-[15px] font-semibold tracking-tight">
-          EngineerOS
+          Forge
         </span>
       </div>
 
