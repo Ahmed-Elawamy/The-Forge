@@ -33,6 +33,12 @@ export interface DashboardSnapshot {
   averageDailyStudyTime: number;
   averageWeeklyStudyTime: number;
   overallProgress: number;
+  frontendProgress: number;
+  csProgress: number;
+  problemSolvingProgress: number;
+  softwareEngineeringProgress: number;
+  computerSystemsProgress: number;
+  databasesProgress: number;
   goals: {
     daily: GoalProgress;
     weekly: GoalProgress;
@@ -46,4 +52,15 @@ export interface DashboardSnapshot {
     reviewIteration: number;
     reviewDate?: string;
   }[];
+  mentorInsights: {
+    whatToStudy: string;
+    why: string;
+    whatCanWait: string;
+    blocking: string;
+    nextLesson: string;
+    todayAction: string;
+    tomorrowAction: string;
+    whyToday: string;
+    estimatedCompletionDate: string;
+  };
 }

@@ -13,7 +13,7 @@ interface TopbarProps {
 export function Topbar({ title, subtitle, headerAction, onToggleRightPanel }: TopbarProps) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-canvas/95 px-4 backdrop-blur lg:px-6">
-      <div className="min-w-0">
+      <div className="min-w-0" dir="auto">
         <h1 className="truncate font-display text-[15px] font-semibold leading-tight text-ink-primary">
           {title}
         </h1>

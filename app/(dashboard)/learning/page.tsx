@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BookOpen, ChevronLeft, ChevronRight, Clock, ExternalLink,
+  BookOpen, ChevronLeft, ChevronRight, ExternalLink,
   LayoutList, Link2, RotateCcw, Layers
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -17,14 +17,14 @@ import { LessonNotePanel } from "@/features/learning/components/LessonNotePanel"
 import { LessonSelector } from "@/features/learning/components/LessonSelector";
 import { defaultRoadmap } from "@/features/roadmap/data/defaultRoadmap";
 import { storage } from "@/lib/services/storage";
+import { useStorageRevision } from "@/lib/hooks/useStorageRevision";
+import { usePomodoroEngine } from "@/lib/hooks/usePomodoroEngine";
 import {
   recalculateRoadmap,
   findCurrentLesson,
   completeWorkflowStep,
   completeLessonReview,
   postponeLessonReview,
-  getTodayDateStr,
-  addDaysToDate,
 } from "@/features/roadmap/utils/progress";
 import { cn } from "@/lib/utils";
 import type { Stage, Module, Lesson, WorkflowStepType, StudySession } from "@/types/shared";
@@ -65,6 +65,31 @@ function findLessonInRoadmap(roadmap: Stage[], lessonId: string): LessonContext 
   return null;
 }
 
+function getActiveWorkflowStep(lesson: Lesson) {
+  return lesson.workflow.find((step) => step.status === "not-started")
+    ?? lesson.workflow.find((step) => step.status !== "completed" && step.status !== "locked")
+    ?? null;
+}
+
+function getWorkflowStepMinutes(stepId: WorkflowStepType): number {
+  switch (stepId) {
+    case "study":
+      return 60;
+    case "exercises":
+      return 30;
+    case "problem-solving":
+      return 30;
+    case "mini-project":
+      return 60;
+    case "review":
+      return 30;
+    case "mock-interview":
+      return 60;
+    default:
+      return 60;
+  }
+}
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function LearningPage() {
@@ -74,6 +99,8 @@ export default function LearningPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"workspace" | "browse">("workspace");
   const noteKey = useRef(0); // bump to remount LessonNotePanel on lesson change
+  const storageRevision = useStorageRevision(["study-sessions", "roadmap", "last-lesson-id"]);
+  const engine = usePomodoroEngine();
 
   // ── Load data ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -88,19 +115,22 @@ export default function LearningPage() {
       setSessions(storedSessions);
       setRoadmap(freshRoadmap);
 
-      // Restore last opened lesson, fall back to current active lesson
+      // Restore the active lesson first, then the last opened lesson, then fall back to the roadmap default.
       let ctx: LessonContext | null = null;
-      if (lastLessonId) {
+      if (engine.currentLessonId) {
+        ctx = findLessonInRoadmap(freshRoadmap, engine.currentLessonId);
+      }
+      if (!ctx && lastLessonId) {
         ctx = findLessonInRoadmap(freshRoadmap, lastLessonId);
       }
       if (!ctx) {
         const found = findCurrentLesson(freshRoadmap);
         ctx = found ? { stage: found.stage, module: found.module, lesson: found.lesson } : null;
       }
-      setSelected(ctx);
+      setSelected((current) => current ?? ctx);
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [storageRevision]);
 
   // ── Keep selected lesson in sync with roadmap state ───────────────────────
   useEffect(() => {
@@ -110,6 +140,22 @@ export default function LearningPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roadmap]);
+
+  useEffect(() => {
+    if (!engine.hydrated) return;
+    if (!selected) return;
+    if (engine.currentLessonId && engine.currentLessonId !== selected.lesson.id) return;
+
+    void engine.attachLesson({
+      currentLessonId: selected.lesson.id,
+      currentLessonTitle: selected.lesson.title,
+      currentStageId: selected.stage.id,
+      currentStageTitle: selected.stage.title,
+      currentModuleId: selected.module.id,
+      currentModuleTitle: selected.module.title,
+      currentWorkflowStep: getActiveWorkflowStep(selected.lesson)?.id ?? null,
+    });
+  }, [engine.hydrated, engine.currentLessonId, selected?.lesson.id, selected?.module.id, selected?.stage.id, selected?.lesson.title, selected?.module.title, selected?.stage.title]);
 
   // ── Select a lesson ────────────────────────────────────────────────────────
   const selectLesson = useCallback((ctx: LessonContext) => {
@@ -156,16 +202,6 @@ export default function LearningPage() {
   };
 
   // ── Session saved callback ─────────────────────────────────────────────────
-  const handleSessionSaved = useCallback(async () => {
-    const storedSessions = await storage.getStudySessions();
-    setSessions(storedSessions);
-    setRoadmap((current) => {
-      const next = recalculateRoadmap(current, storedSessions);
-      storage.saveRoadmap(next);
-      return next;
-    });
-  }, []);
-
   // ── Subtitle ──────────────────────────────────────────────────────────────
   const subtitle = selected
     ? `${selected.stage.title.split("—")[0]?.trim()} › ${selected.module.title} › ${selected.lesson.title}`
@@ -238,7 +274,7 @@ export default function LearningPage() {
               </Button>
             </div>
           ) : (
-            <LessonWorkspace
+          <LessonWorkspace
               key={selected.lesson.id}
               context={selected}
               sessions={sessions}
@@ -247,7 +283,6 @@ export default function LearningPage() {
               onWorkflowStepComplete={handleWorkflowStepComplete}
               onCompleteReview={handleCompleteReview}
               onPostponeReview={handlePostponeReview}
-              onSessionSaved={handleSessionSaved}
               onBrowse={() => setActiveTab("browse")}
             />
           )}
@@ -281,7 +316,6 @@ interface WorkspaceProps {
   onWorkflowStepComplete: (lessonId: string, stepId: WorkflowStepType) => void;
   onCompleteReview: (lessonId: string) => void;
   onPostponeReview: (lessonId: string) => void;
-  onSessionSaved: () => void;
   onBrowse: () => void;
 }
 
@@ -293,10 +327,12 @@ function LessonWorkspace({
   onWorkflowStepComplete,
   onCompleteReview,
   onPostponeReview,
-  onSessionSaved,
   onBrowse,
 }: WorkspaceProps) {
   const { stage, module, lesson } = context;
+  const activeStep = getActiveWorkflowStep(lesson);
+  const remainingSteps = lesson.workflow.filter((step) => step.status !== "completed").length;
+  const plannedMinutes = activeStep ? getWorkflowStepMinutes(activeStep.id) : 0;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -330,26 +366,23 @@ function LessonWorkspace({
               </div>
             </div>
 
-            {/* Hours */}
-            <div className="mt-2 flex flex-wrap gap-4 text-[12px] text-ink-secondary">
-              <span className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-ink-tertiary" />
-                مقدر: <span className="font-medium text-ink-primary">{lesson.estimatedHours}h</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-warning animate-pulse" />
-                فعلي: <span className="font-medium text-ink-primary">{lesson.actualHours}h</span>
-              </span>
-              {lesson.actualHours > 0 && (
-                <Badge
-                  variant={lesson.actualHours <= lesson.estimatedHours ? "success" : "warning"}
-                  className="text-[10px]"
-                >
-                  {lesson.actualHours <= lesson.estimatedHours
-                    ? "ضمن التقدير"
-                    : `تجاوز بـ ${(lesson.actualHours - lesson.estimatedHours).toFixed(1)}h`}
-                </Badge>
-              )}
+            <div className="mt-3 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-4">
+              <div className="rounded-lg border border-border-subtle bg-surface-raised/60 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-ink-tertiary">Lesson Total</p>
+                <p className="mt-1 text-sm font-semibold text-ink-primary">{lesson.estimatedHours}h</p>
+              </div>
+              <div className="rounded-lg border border-border-subtle bg-surface-raised/60 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-ink-tertiary">Today's Planned Time</p>
+                <p className="mt-1 text-sm font-semibold text-ink-primary">{plannedMinutes} min</p>
+              </div>
+              <div className="rounded-lg border border-border-subtle bg-surface-raised/60 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-ink-tertiary">Current Step</p>
+                <p className="mt-1 text-sm font-semibold text-ink-primary">{activeStep?.label ?? "Completed"}</p>
+              </div>
+              <div className="rounded-lg border border-border-subtle bg-surface-raised/60 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-ink-tertiary">Remaining Steps</p>
+                <p className="mt-1 text-sm font-semibold text-ink-primary">{remainingSteps}</p>
+              </div>
             </div>
           </CardHeader>
         </Card>
@@ -447,7 +480,6 @@ function LessonWorkspace({
           stage={stage}
           module={module}
           lesson={lesson}
-          onSessionSaved={onSessionSaved}
         />
 
         {/* Lesson stats card */}

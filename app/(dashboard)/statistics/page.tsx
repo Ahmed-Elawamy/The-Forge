@@ -8,6 +8,7 @@ import { MonthlyStats } from "@/features/statistics/components/MonthlyStats";
 import { LearningVelocityCard } from "@/features/statistics/components/LearningVelocityCard";
 import { ConsistencyCard } from "@/features/statistics/components/ConsistencyCard";
 import { AnalyticsService } from "@/lib/services/analytics";
+import { useStorageRevision } from "@/lib/hooks/useStorageRevision";
 import type { HeatmapDay, HeatmapRange, WeeklyBucket, MonthlyAnalytics, LearningVelocity, ConsistencyStats } from "@/features/statistics/types";
 
 // ─── Default shapes ───────────────────────────────────────────────────────────
@@ -37,6 +38,7 @@ export default function StatisticsPage() {
   const [loadingHeatmap, setLoadingHeatmap] = useState(true);
   const [loadingWeekly, setLoadingWeekly] = useState(true);
   const [loadingDetails, setLoadingDetails] = useState(true);
+  const dataRevision = useStorageRevision(["study-sessions", "roadmap", "problems"]);
 
   // Load heatmap when range changes
   useEffect(() => {
@@ -46,7 +48,7 @@ export default function StatisticsPage() {
       if (!cancelled) { setHeatmapDays(days); setLoadingHeatmap(false); }
     });
     return () => { cancelled = true; };
-  }, [heatmapRange]);
+  }, [heatmapRange, dataRevision]);
 
   // Load everything else once on mount
   useEffect(() => {
@@ -67,7 +69,7 @@ export default function StatisticsPage() {
     });
 
     return () => { cancelled = true; };
-  }, []);
+  }, [dataRevision]);
 
   const handleRangeChange = useCallback((r: HeatmapRange) => setHeatmapRange(r), []);
 

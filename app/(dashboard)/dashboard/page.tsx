@@ -13,6 +13,7 @@ import { AnalyticsService } from "@/lib/services/analytics";
 import { buildDashboardSnapshot } from "@/features/dashboard/services/dashboardStats";
 import { defaultRoadmap } from "@/features/roadmap/data/defaultRoadmap";
 import { storage } from "@/lib/services/storage";
+import { useStorageRevision } from "@/lib/hooks/useStorageRevision";
 import { completeLessonReview, postponeLessonReview } from "@/features/roadmap/utils/progress";
 import type { DashboardSnapshot } from "@/features/dashboard/types";
 
@@ -28,6 +29,7 @@ const emptyDashboard: DashboardSnapshot = buildDashboardSnapshot({
 
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardSnapshot>(emptyDashboard);
+  const dataRevision = useStorageRevision(["study-sessions", "roadmap", "goals", "projects", "problems", "mock-interviews"]);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +45,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [dataRevision]);
 
   const handleCompleteReview = async (lessonId: string) => {
     const [roadmap, sessions] = await Promise.all([
@@ -70,7 +72,7 @@ export default function DashboardPage() {
   return (
     <AppShell
       title="لوحة التحكم"
-      subtitle="ماذا تذاكر اليوم، وإلى أين وصلت."
+      subtitle="ما الخطوة التالية؟"
       currentStreak={data.currentStreak}
     >
       <div className="flex flex-col gap-6">
@@ -78,6 +80,7 @@ export default function DashboardPage() {
           stage={data.currentStage}
           module={data.currentModule}
           lesson={data.currentLesson}
+          mentorInsights={data.mentorInsights}
         />
 
         {data.reviewsPending && data.reviewsPending.length > 0 && (
@@ -178,7 +181,15 @@ export default function DashboardPage() {
           <div className="lg:col-span-2">
             <WeeklyActivityChart data={data.weeklyActivity} />
           </div>
-          <OverallProgress progress={data.overallProgress} />
+          <OverallProgress 
+            progress={data.overallProgress} 
+            frontendProgress={data.frontendProgress}
+            csProgress={data.csProgress}
+            problemSolvingProgress={data.problemSolvingProgress}
+            softwareEngineeringProgress={data.softwareEngineeringProgress}
+            computerSystemsProgress={data.computerSystemsProgress}
+            databasesProgress={data.databasesProgress}
+          />
         </div>
 
         <GoalTracker

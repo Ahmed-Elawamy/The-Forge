@@ -1,5 +1,6 @@
 import { storage } from "@/lib/services/storage";
 import { AnalyticsService } from "@/lib/services/analytics";
+import { getCompletedStudySessions, sumStudyHours } from "@/lib/services/studySessionMetrics";
 import type { Achievement } from "@/types/shared";
 
 // ─── Achievement Definitions ──────────────────────────────────────────────────
@@ -62,12 +63,13 @@ export const AchievementService = {
       AnalyticsService.getConsistencyStats(),
     ]);
 
-    const totalHours = sessions.reduce((sum, s) => sum + s.durationMinutes, 0) / 60;
+    const completedSessions = getCompletedStudySessions(sessions);
+    const totalHours = sumStudyHours(completedSessions);
     const problemsSolved = problems.filter((p) => p.status === "solved").length;
     const projectsCompleted = projects.filter((p) => p.status === "completed").length;
 
     const context: AchievementContext = {
-      totalSessions: sessions.length,
+      totalSessions: completedSessions.length,
       totalHours,
       currentStreak: consistency.currentStreak,
       problemsSolved,

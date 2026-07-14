@@ -4,24 +4,27 @@ import { useEffect, useState } from "react";
 import { BookOpen, Clock } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { storage } from "@/lib/services/storage";
+import { useStorageRevision } from "@/lib/hooks/useStorageRevision";
+import { toLocalDateKey } from "@/lib/services/studySessionMetrics";
 import type { StudySession } from "@/types/shared";
 
 export function StudyLog() {
   const [sessions, setSessions] = useState<StudySession[]>([]);
+  const revision = useStorageRevision(["study-sessions"]);
 
   useEffect(() => {
     let cancelled = false;
     storage.getStudySessions().then((allSessions) => {
       if (!cancelled) {
-        const today = new Date().toISOString().slice(0, 10);
-        const todaySessions = allSessions.filter((s) => s.date === today);
+        const today = toLocalDateKey(new Date());
+        const todaySessions = allSessions.filter((s) => s.date === today && s.status === "completed");
         setSessions(todaySessions.reverse()); // Most recent first
       }
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [revision]);
 
   return (
     <Card>

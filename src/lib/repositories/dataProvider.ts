@@ -1,21 +1,25 @@
+import { emitStorageChanged } from "@/lib/services/appEvents";
+
 /**
  * DataProvider is the single seam between "where Forge data lives"
  * and "how features read/write it".
  *
  * Today `LocalStorageProvider` is the only implementation, and every
  * feature (dashboard, roadmap, today, and future ones like DSA or
- * Interview Prep) talks to it through this interface — never to
+ * Interview Prep) talks to it through this interface - never to
  * `window.localStorage` directly. When a real backend arrives, add
  * `ApiDataProvider implements DataProvider` and flip one export in
  * `index.ts`. No feature code changes.
  */
 export interface DataProvider {
   get<T>(key: string, fallback: T): Promise<T>;
-  set<T>(key: string, value: T): Promise<void>;
-  remove(key: string): Promise<void>;
+  set<T>(key: string, value: T, options?: { sourceId?: string }): Promise<void>;
+  remove(key: string, options?: { sourceId?: string }): Promise<void>;
 }
 
-const isBrowser = typeof window !== "undefined";
+function isBrowser() {
+  return typeof window !== "undefined";
+}
 
 export class LocalStorageProvider implements DataProvider {
   private namespace: string;
@@ -38,7 +42,7 @@ export class LocalStorageProvider implements DataProvider {
   }
 
   async get<T>(key: string, fallback: T): Promise<T> {
-    if (!isBrowser) return fallback;
+    if (!isBrowser()) return fallback;
     try {
       for (const storageKey of this.getStorageKeys(key)) {
         const raw = window.localStorage.getItem(storageKey);
@@ -64,32 +68,34 @@ export class LocalStorageProvider implements DataProvider {
 
       return fallback;
     } catch {
-      // JSON.parse failure — return safe default
+      // JSON.parse failure - return safe default
       return fallback;
     }
   }
 
-  async set<T>(key: string, value: T): Promise<void> {
-    if (!isBrowser) return;
+  async set<T>(key: string, value: T, options?: { sourceId?: string }): Promise<void> {
+    if (!isBrowser()) return;
     try {
       for (const storageKey of this.getStorageKeys(key)) {
         window.localStorage.setItem(storageKey, JSON.stringify(value));
       }
+      emitStorageChanged(key, options?.sourceId);
     } catch {
-      // Storage can fail (quota, private mode) — fail silently, UI keeps
+      // Storage can fail (quota, private mode) - fail silently, UI keeps
       // working from in-memory state until the next successful write.
     }
   }
 
-  async remove(key: string): Promise<void> {
-    if (!isBrowser) return;
+  async remove(key: string, options?: { sourceId?: string }): Promise<void> {
+    if (!isBrowser()) return;
     window.localStorage.removeItem(this.fullKey(key));
+    emitStorageChanged(key, options?.sourceId);
   }
 }
 
 /**
  * The active provider for the whole app. Swap this single line for an
  * ApiDataProvider (or a hybrid that reads local-first, syncs remote)
- * once a backend exists — nothing else in the codebase changes.
+ * once a backend exists - nothing else in the codebase changes.
  */
 export const dataProvider: DataProvider = new LocalStorageProvider();

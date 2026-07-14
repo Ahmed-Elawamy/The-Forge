@@ -23,5 +23,5 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "curriculum_audit.ts", "scratch_audit.ts", "scratch_audit_v2.ts", "scratch_audit_v3.ts"]
 }

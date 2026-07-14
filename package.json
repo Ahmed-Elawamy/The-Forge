@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:regression",
+    "test:regression": "tsc -p tsconfig.tests.json && node -r ./tests/register-test-aliases.cjs --test .test-dist/tests/pomodoroPipeline.test.js .test-dist/tests/dailyEngine.test.js"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

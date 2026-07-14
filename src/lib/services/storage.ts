@@ -1,6 +1,8 @@
 import { dataProvider } from "@/lib/repositories/dataProvider";
+import { appendStudySession, dedupeStudySessions } from "@/lib/services/studySessionLifecycle";
 import type {
   Achievement,
+  DailyScheduleState,
   InterviewPrepData,
   MockInterview,
   Note,
@@ -9,6 +11,8 @@ import type {
   Settings,
   SkillTopic,
   Stage,
+  PomodoroEngineState,
+  PomodoroWidgetPreferences,
   StudyGoal,
   StudySession,
 } from "@/types/shared";
@@ -26,7 +30,12 @@ export const storageKeys = {
   skills: "skills",
   interviewPrep: "interview-prep",
   lastLessonId: "last-lesson-id",
+  dailySchedule: "daily-schedule",
+  pomodoroEngine: "pomodoro-engine",
+  pomodoroWidgetPrefs: "pomodoro-widget-prefs",
 } as const;
+
+export const DAILY_ENGINE_SOURCE_ID = "daily-engine";
 
 const defaultGoal: StudyGoal = {
   id: "daily",
@@ -41,12 +50,36 @@ const defaultSettings: Settings = {
   locale: "ar",
 };
 
+function getTodayDateStr() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultDailyScheduleState(): DailyScheduleState {
+  return {
+    date: getTodayDateStr(),
+    generatedAt: Date.now(),
+    taskIds: [],
+  };
+}
+
+function normalizeDailyScheduleState(state: DailyScheduleState): DailyScheduleState {
+  return {
+    date: state.date,
+    generatedAt: state.generatedAt || Date.now(),
+    taskIds: Array.isArray(state.taskIds) ? state.taskIds : [],
+  };
+}
+
 export const storage = {
   getStudySessions: () => dataProvider.get<StudySession[]>(storageKeys.studySessions, []),
-  saveStudySessions: (sessions: StudySession[]) => dataProvider.set(storageKeys.studySessions, sessions),
+  saveStudySessions: (sessions: StudySession[]) => dataProvider.set(storageKeys.studySessions, dedupeStudySessions(sessions)),
   saveStudySession: async (session: StudySession) => {
     const sessions = await storage.getStudySessions();
-    await storage.saveStudySessions([...sessions, session]);
+    await storage.saveStudySessions(appendStudySession(sessions, session));
   },
 
   getGoals: () => dataProvider.get<StudyGoal>(storageKeys.goals, defaultGoal),
@@ -71,7 +104,9 @@ export const storage = {
   saveSettings: (settings: Settings) => dataProvider.set(storageKeys.settings, settings),
 
   getRoadmap: (fallback: Stage[]) => dataProvider.get<Stage[]>(storageKeys.roadmap, fallback),
-  saveRoadmap: (roadmap: Stage[]) => dataProvider.set(storageKeys.roadmap, roadmap),
+  saveRoadmap: (roadmap: Stage[], options?: { sourceId?: string }) => {
+    return dataProvider.set(storageKeys.roadmap, roadmap, options);
+  },
 
   getSkills: () => dataProvider.get<SkillTopic[]>(storageKeys.skills, []),
   saveSkills: (skills: SkillTopic[]) => dataProvider.set(storageKeys.skills, skills),
@@ -81,4 +116,19 @@ export const storage = {
 
   getLastLessonId: () => dataProvider.get<string | null>(storageKeys.lastLessonId, null),
   saveLastLessonId: (id: string) => dataProvider.set(storageKeys.lastLessonId, id),
+
+  getDailyScheduleState: () => dataProvider.get<DailyScheduleState>(storageKeys.dailySchedule, defaultDailyScheduleState()),
+  saveDailyScheduleState: (state: DailyScheduleState, options?: { sourceId?: string }) => {
+    return dataProvider.set(storageKeys.dailySchedule, normalizeDailyScheduleState(state), options);
+  },
+  clearDailyScheduleState: (options?: { sourceId?: string }) => dataProvider.remove(storageKeys.dailySchedule, options),
+
+  getPomodoroEngine: (fallback: PomodoroEngineState) => dataProvider.get<PomodoroEngineState>(storageKeys.pomodoroEngine, fallback),
+  savePomodoroEngine: (state: PomodoroEngineState) => dataProvider.set(storageKeys.pomodoroEngine, state),
+  clearPomodoroEngine: () => dataProvider.remove(storageKeys.pomodoroEngine),
+
+  getPomodoroWidgetPreferences: (fallback: PomodoroWidgetPreferences) =>
+    dataProvider.get<PomodoroWidgetPreferences>(storageKeys.pomodoroWidgetPrefs, fallback),
+  savePomodoroWidgetPreferences: (prefs: PomodoroWidgetPreferences) =>
+    dataProvider.set(storageKeys.pomodoroWidgetPrefs, prefs),
 };

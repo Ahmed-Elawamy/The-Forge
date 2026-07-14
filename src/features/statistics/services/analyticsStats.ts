@@ -16,6 +16,7 @@ import type {
   WeeklyBucket,
 } from "@/features/statistics/types";
 import { getRoadmapProgress } from "@/features/roadmap/utils/progress";
+import { getCompletedStudySessions, sumStudyHours, toLocalDateKey } from "@/lib/services/studySessionMetrics";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -30,12 +31,12 @@ function addDays(date: Date, n: number): Date {
 }
 
 function toDateStr(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return toLocalDateKey(date);
 }
 
 function minutesForDay(sessions: StudySession[], dateStr: string): number {
   return sessions
-    .filter((s) => s.date === dateStr)
+    .filter((s) => s.date === dateStr && s.status === "completed")
     .reduce((sum, s) => sum + s.durationMinutes, 0);
 }
 
@@ -54,6 +55,7 @@ export function buildHeatmapData(
   range: HeatmapRange,
   now = new Date()
 ): HeatmapDay[] {
+  const completedSessions = getCompletedStudySessions(sessions);
   const end = startOfDay(now);
   const start = startOfDay(addDays(now, -(range - 1)));
 
@@ -61,7 +63,7 @@ export function buildHeatmapData(
   let cursor = start;
   while (cursor <= end) {
     const date = toDateStr(cursor);
-    const minutes = minutesForDay(sessions, date);
+    const minutes = minutesForDay(completedSessions, date);
     days.push({ date, minutes, level: intensityLevel(minutes) });
     cursor = addDays(cursor, 1);
   }
@@ -79,6 +81,7 @@ export function buildWeeklyBuckets(
   numWeeks = 8,
   now = new Date()
 ): WeeklyBucket[] {
+  const completedSessions = getCompletedStudySessions(sessions);
   // Anchor to Monday of the current week
   const todayStart = startOfDay(now);
   const dayOfWeek = (todayStart.getDay() + 6) % 7; // Mon=0 … Sun=6
@@ -90,8 +93,8 @@ export function buildWeeklyBuckets(
     const weekStart = addDays(thisMonday, -w * 7);
     const weekEnd = addDays(weekStart, 7); // exclusive
 
-    const weekSessions = sessions.filter((s) => {
-      const d = new Date(s.date);
+    const weekSessions = completedSessions.filter((s) => {
+      const d = new Date(`${s.date}T00:00:00`);
       return d >= weekStart && d < weekEnd;
     });
 
@@ -133,11 +136,12 @@ export function buildMonthlyAnalytics(
   sessions: StudySession[],
   now = new Date()
 ): MonthlyAnalytics {
+  const completedSessions = getCompletedStudySessions(sessions);
   const year = now.getFullYear();
   const month = now.getMonth();
 
-  const monthSessions = sessions.filter((s) => {
-    const d = new Date(s.date);
+  const monthSessions = completedSessions.filter((s) => {
+    const d = new Date(`${s.date}T00:00:00`);
     return d.getFullYear() === year && d.getMonth() === month;
   });
 
@@ -195,22 +199,26 @@ export function buildLearningVelocity(
   roadmap: Stage[],
   now = new Date()
 ): LearningVelocity {
+  const completedSessions = getCompletedStudySessions(sessions);
   const progress = getRoadmapProgress(roadmap);
   const completionRate = progress.overallCompletion;
 
   // Rolling 4-week hours average
   const fourWeeksAgo = addDays(now, -28);
-  const recentSessions = sessions.filter((s) => new Date(s.date) >= fourWeeksAgo);
-  const recentHours = recentSessions.reduce((sum, s) => sum + s.durationMinutes / 60, 0);
+  const recentSessions = completedSessions.filter((s) => new Date(`${s.date}T00:00:00`) >= fourWeeksAgo);
+  const recentHours = sumStudyHours(recentSessions);
   const hoursPerWeek = Number((recentHours / 4).toFixed(1));
 
   // Lessons per week (total completed ÷ weeks since first session)
-  const allDates = sessions.map((s) => s.date).sort();
+  const allDates = completedSessions.map((s) => s.date).sort();
   let lessonsPerWeek = 0;
   if (allDates.length > 0) {
-    const firstDate = new Date(allDates[0]);
-    const elapsedWeeks = Math.max(1, (now.getTime() - firstDate.getTime()) / (7 * DAY_MS));
-    lessonsPerWeek = Number((progress.completedLessons / elapsedWeeks).toFixed(1));
+    const firstDate = allDates[0];
+    if (firstDate) {
+      const firstDateTime = new Date(`${firstDate}T00:00:00`).getTime();
+      const elapsedWeeks = Math.max(1, (now.getTime() - firstDateTime) / (7 * DAY_MS));
+      lessonsPerWeek = Number((progress.completedLessons / elapsedWeeks).toFixed(1));
+    }
   }
 
   // Estimated weeks left
@@ -232,7 +240,8 @@ export function buildConsistencyStats(
   sessions: StudySession[],
   now = new Date()
 ): ConsistencyStats {
-  const studyDaySet = new Set(sessions.map((s) => s.date));
+  const completedSessions = getCompletedStudySessions(sessions);
+  const studyDaySet = new Set(completedSessions.map((s) => s.date));
   const studyDays = Array.from(studyDaySet).sort();
 
   // Current streak (walk back from today)
@@ -264,9 +273,12 @@ export function buildConsistencyStats(
   // Study frequency (days/week) over full history
   let studyFrequency = 0;
   if (studyDays.length > 0) {
-    const firstDate = new Date(studyDays[0]);
-    const elapsedWeeks = Math.max(1, (now.getTime() - firstDate.getTime()) / (7 * DAY_MS));
-    studyFrequency = Number((studyDays.length / elapsedWeeks).toFixed(1));
+    const firstDate = studyDays[0];
+    if (firstDate) {
+      const firstDateTime = new Date(`${firstDate}T00:00:00`).getTime();
+      const elapsedWeeks = Math.max(1, (now.getTime() - firstDateTime) / (7 * DAY_MS));
+      studyFrequency = Number((studyDays.length / elapsedWeeks).toFixed(1));
+    }
   }
 
   return {

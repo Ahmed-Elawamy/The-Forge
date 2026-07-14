@@ -35,7 +35,7 @@ export function StatCard({ label, value, delta, deltaTrend, icon: Icon, accent =
   const TrendIcon = deltaTrend ? TREND_ICON[deltaTrend] : null;
 
   return (
-    <Card className="p-4">
+    <Card className="p-4" dir="auto">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT_DOT[accent])} />

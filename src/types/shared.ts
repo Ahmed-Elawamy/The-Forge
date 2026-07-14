@@ -9,6 +9,32 @@ export type LessonStatus = "locked" | "unlocked" | "not-started" | "in-progress"
 
 export type Difficulty = "easy" | "medium" | "hard";
 
+export type TrackType =
+  | "frontend"
+  | "computer-science"
+  | "problem-solving"
+  | "software-engineering"
+  | "computer-systems"
+  | "databases";
+export type ContentStatus = "locked" | "unlocked" | "not-started" | "in-progress" | "needs-review" | "completed";
+
+export interface LessonMetadata {
+  why: string;
+  problemSolved: string;
+  prerequisites: string[];
+  learningObjectives: string[];
+  expectedOutcomes: string[];
+  commonMistakes: string[];
+  interviewQuestions: string[];
+  reviewQuestions: string[];
+  exerciseChecklist: string[];
+  miniProjectDescription: string;
+  resources: Resource[];
+  careerImpact: string;
+  realWorldUsage: string;
+  masteryChecklist: string[];
+}
+
 export interface Resource {
   id: string;
   label: string;
@@ -37,11 +63,13 @@ export interface Lesson {
   prerequisites: string[]; // List of Lesson IDs that must be completed first
   workflow: WorkflowStep[];
   
-  // Spaced repetition properties
+  // Spaced repetition & mastery
   reviewIteration: number;
   reviewDate?: string;      // YYYY-MM-DD
   completionDate?: string;  // YYYY-MM-DD
-  notes?: string;
+  mastery: number;          // 0-100 percentage or level
+  expectedOutcomes: string[];
+  metadata: LessonMetadata;
   resources?: Resource[];
 }
 
@@ -63,6 +91,7 @@ export interface Stage {
   id: string;
   title: string;
   description: string;
+  track: TrackType;
   parentId: null;
   order: number;
   status: LessonStatus;
@@ -75,6 +104,8 @@ export interface Stage {
 
 export interface StudySession {
   id: string;
+  sessionId?: string;
+  focusCycleId?: string;
   date: string;
   startTime: string;
   endTime: string;
@@ -87,6 +118,64 @@ export interface StudySession {
   lessonTitle: string;
   notes?: string;
   status: "completed" | "stopped";
+}
+
+export type PomodoroPhase = "focus" | "short-break" | "long-break";
+
+export interface PomodoroEngineState {
+  currentLessonId: string | null;
+  currentLessonTitle: string | null;
+  currentStageId: string | null;
+  currentStageTitle: string | null;
+  currentModuleId: string | null;
+  currentModuleTitle: string | null;
+  currentWorkflowStep: WorkflowStepType | null;
+  activeFocusCycleId: string | null;
+  phase: PomodoroPhase;
+  sessionLengthSeconds: number;
+  remainingSeconds: number;
+  isRunning: boolean;
+  isPaused: boolean;
+  startTimestamp: number | null;
+  lastTickTimestamp: number | null;
+  completedPomodorosToday: number;
+  completedPomodorosTotal: number;
+  cyclesBeforeLongBreak: number;
+  focusCyclesCompleted: number;
+  hydrated: boolean;
+}
+
+export type PomodoroWidgetPosition = "bottom-right" | "bottom-left" | "top-right" | "top-left";
+export type PomodoroWidgetSize = "sm" | "md" | "lg";
+
+export interface PomodoroWidgetPreferences {
+  position: PomodoroWidgetPosition;
+  size: PomodoroWidgetSize;
+  isHidden: boolean;
+  isCompact: boolean;
+}
+
+export interface DailyTask {
+  id: string;
+  title: string;
+  category: "study" | "practice" | "project" | "review";
+  estimatedMinutes: number;
+  isDone: boolean;
+  track: "frontend" | "computer-science" | "problem-solving";
+  lessonId?: string;
+  actionId?: WorkflowStepType;
+}
+
+export interface DailyPlan {
+  date: string;
+  tasks: DailyTask[];
+  estimatedTotalMinutes: number;
+}
+
+export interface DailyScheduleState {
+  date: string;
+  generatedAt: number;
+  taskIds: string[];
 }
 
 export interface StudyGoal {
@@ -174,10 +263,22 @@ export interface Settings {
   locale: "ar";
 }
 
+export interface TrackProgress {
+  overallCompletion: number;
+  completedLessons: number;
+  totalLessons: number;
+}
+
 export interface RoadmapProgress {
   overallCompletion: number;
   completedLessons: number;
   totalLessons: number;
   remainingLessons: number;
   estimatedRemainingMinutes: number;
+  frontendProgress: TrackProgress;
+  csProgress: TrackProgress;
+  problemSolvingProgress: TrackProgress;
+  softwareEngineeringProgress: TrackProgress;
+  computerSystemsProgress: TrackProgress;
+  databasesProgress: TrackProgress;
 }

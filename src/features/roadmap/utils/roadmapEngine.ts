@@ -1,4 +1,5 @@
-import type { Stage, Module, Lesson, WorkflowStep, WorkflowStepType, LessonStatus, StudySession, RoadmapProgress } from "@/types/shared";
+import type { Stage, Module, Lesson, WorkflowStep, WorkflowStepType, LessonStatus, StudySession, RoadmapProgress, TrackType } from "@/types/shared";
+import { getCompletedStudySessions } from "@/lib/services/studySessionMetrics";
 
 // Helper to get today's date string in YYYY-MM-DD local time
 export function getTodayDateStr(): string {
@@ -17,6 +18,10 @@ export function addDaysToDate(dateStr: string, days: number): string {
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function cleanLessonTitle(title: string) {
+  return title.replace(/\s*\(Target:\s*\d+\s+problems\)\s*$/, "");
 }
 
 /**
@@ -42,6 +47,7 @@ function deriveStatus(childrenStatuses: LessonStatus[]): LessonStatus {
  * - Spaced repetition triggers (demoting completed to needs-review if reviewDate is due).
  */
 export function recalculateRoadmap(roadmap: Stage[], sessions: StudySession[], todayStr = getTodayDateStr()): Stage[] {
+  const completedSessions = getCompletedStudySessions(sessions);
   // 1. First Pass: Create lookup map of completed lessons to resolve prerequisites.
   // We do a temporary check first, then iterate.
   const completedLessonIds = new Set<string>();
@@ -116,7 +122,7 @@ export function recalculateRoadmap(roadmap: Stage[], sessions: StudySession[], t
         if (les.order === undefined) les.order = 1;
 
         // Calculate actual hours for the lesson from logged sessions
-        const lessonSessions = sessions.filter(s => s.lessonId === les.id);
+        const lessonSessions = completedSessions.filter(s => s.lessonId === les.id);
         les.actualHours = Number((lessonSessions.reduce((sum, s) => sum + s.durationMinutes, 0) / 60).toFixed(1));
 
         // Lesson prerequisites
@@ -314,6 +320,25 @@ export function postponeLessonReview(roadmap: Stage[], lessonId: string, session
  * Helper to get the overall progress metrics for the app.
  */
 export function getRoadmapProgress(roadmap: Stage[]): RoadmapProgress {
+  const getTrackProgress = (track: TrackType) => {
+    const trackStages = roadmap.filter((s) => s.track === track);
+    const trackLessons = trackStages.flatMap((s) => s.modules.flatMap((m) => m.lessons));
+    const totalLessons = trackLessons.length;
+    const completedLessons = trackLessons.filter((l) => l.status === "completed").length;
+    
+    const trackTotalHours = trackStages.reduce((sum, s) => sum + s.estimatedHours, 0);
+    let overallCompletion = 0;
+    if (trackTotalHours > 0) {
+      overallCompletion = Math.round(
+        trackStages.reduce((sum, s) => sum + s.completionPercentage * s.estimatedHours, 0) / trackTotalHours
+      );
+    } else {
+      overallCompletion = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+    }
+
+    return { overallCompletion, completedLessons, totalLessons };
+  };
+
   const lessons = roadmap.flatMap(s => s.modules.flatMap(m => m.lessons));
   const totalLessons = lessons.length;
   const completedLessons = lessons.filter(l => l.status === "completed").length;
@@ -340,7 +365,13 @@ export function getRoadmapProgress(roadmap: Stage[]): RoadmapProgress {
     completedLessons,
     totalLessons,
     remainingLessons,
-    estimatedRemainingMinutes: Math.round(estimatedRemainingHours * 60)
+    estimatedRemainingMinutes: Math.round(estimatedRemainingHours * 60),
+    frontendProgress: getTrackProgress("frontend"),
+    csProgress: getTrackProgress("computer-science"),
+    problemSolvingProgress: getTrackProgress("problem-solving"),
+    softwareEngineeringProgress: getTrackProgress("software-engineering"),
+    computerSystemsProgress: getTrackProgress("computer-systems"),
+    databasesProgress: getTrackProgress("databases"),
   };
 }
 
@@ -380,26 +411,22 @@ export function findCurrentLesson(roadmap: Stage[]) {
 /**
  * Calculates mentor panel insight data.
  */
-export function getMentorInsight(roadmap: Stage[]) {
-  const lessons = roadmap.flatMap(s => s.modules.flatMap(m => m.lessons));
-
-  // 1. Current lesson
+export function getMentorInsight(roadmap: Stage[], sessions: StudySession[] = []) {
+  const completedSessions = getCompletedStudySessions(sessions);
   const current = findCurrentLesson(roadmap);
 
-  // 2. Next lesson
   let nextLesson: Lesson | null = null;
   if (current) {
     let foundCurrent = false;
     for (const stage of roadmap) {
+      if (stage.track !== current.stage.track) continue;
       for (const mod of stage.modules) {
         for (const les of mod.lessons) {
           if (foundCurrent && les.status !== "locked") {
             nextLesson = les;
             break;
           }
-          if (les.id === current.lesson.id) {
-            foundCurrent = true;
-          }
+          if (les.id === current.lesson.id) foundCurrent = true;
         }
         if (nextLesson) break;
       }
@@ -407,41 +434,133 @@ export function getMentorInsight(roadmap: Stage[]) {
     }
   }
 
-  // 3. Blocked lessons (lessons that are locked because their prerequisites are not complete)
-  const blockedLessons = lessons.filter(l => l.status === "locked" && l.prerequisites.length > 0);
+  const needingReview = roadmap.flatMap(s => s.modules.flatMap(m => m.lessons)).filter(l => l.status === "needs-review");
 
-  // 4. Lessons needing review
-  const needingReview = lessons.filter(l => l.status === "needs-review");
-
-  // 5. Strongest stage (highest non-zero completion %)
-  let strongestStage: Stage | null = null;
-  let highestPct = -1;
-  roadmap.forEach(s => {
-    if (s.completionPercentage > highestPct && s.completionPercentage > 0) {
-      highestPct = s.completionPercentage;
-      strongestStage = s;
-    }
-  });
-
-  // 6. Weakest stage (lowest completion % among active/unlocked stages, or first unstarted stage)
-  let weakestStage: Stage | null = null;
-  let lowestPct = 101;
-  roadmap.forEach(s => {
-    // Stage is active if it is unlocked (status is not-started, in-progress, needs-review, completed)
-    if (s.status !== "locked") {
-      if (s.completionPercentage < lowestPct) {
-        lowestPct = s.completionPercentage;
-        weakestStage = s;
+  let suggestedProblem: Lesson | null = null;
+  for (const stage of roadmap) {
+    if (stage.track === "problem-solving") {
+      for (const mod of stage.modules) {
+        for (const les of mod.lessons) {
+          if (les.status === "not-started" || les.status === "in-progress" || les.status === "unlocked") {
+            suggestedProblem = les;
+            break;
+          }
+        }
+        if (suggestedProblem) break;
       }
     }
-  });
+    if (suggestedProblem) break;
+  }
+
+  const currentLessonTasks = current?.lesson.workflow.filter(w => w.status !== "completed") ?? [];
+  const activeWorkflowStep = current?.lesson.workflow.find(w => w.status === "not-started")
+    ?? current?.lesson.workflow.find(w => w.status !== "completed" && w.status !== "locked")
+    ?? null;
+  const remainingWorkflowSteps = current?.lesson.workflow.filter(w => w.status !== "completed").length ?? 0;
+  const completedWorkflowSteps = current?.lesson.workflow.filter(w => w.status === "completed").length ?? 0;
+  const currentStepLabel = activeWorkflowStep?.label ?? (current && remainingWorkflowSteps === 0 ? "Completed" : "Study");
+  const nextWorkflowStep = current?.lesson.workflow.find((step, index, steps) => {
+    if (!activeWorkflowStep) return false;
+    const activeIndex = steps.findIndex((candidate) => candidate.id === activeWorkflowStep.id);
+    return activeIndex >= 0 && index > activeIndex && step.status !== "completed";
+  }) ?? null;
+
+  const progress = getRoadmapProgress(roadmap);
+  let estimatedCompletionDate = "Unknown";
+  if (progress.estimatedRemainingMinutes > 0) {
+    // Phase 5: Real Graduation Date based on historical velocity
+    const studiedDays = new Set(completedSessions.map(s => s.date)).size;
+    const totalMinutesStudied = completedSessions.reduce((acc, s) => acc + s.durationMinutes, 0);
+    const averageDailyMinutes = studiedDays > 0 ? (totalMinutesStudied / studiedDays) : (3 * 60); // Default to 3 hours if no data
+    
+    // Ensure we don't divide by zero or have unrealistic expectations
+    const safeDailyMinutes = Math.max(30, averageDailyMinutes);
+    const daysRemaining = Math.ceil(progress.estimatedRemainingMinutes / safeDailyMinutes);
+    estimatedCompletionDate = addDaysToDate(getTodayDateStr(), daysRemaining);
+  }
+
+  // Phase 4: Senior Mentor AI
+  let whatToStudy = current ? `${currentStepLabel}: ${cleanLessonTitle(current.lesson.title)}` : "Nothing currently pending.";
+  let why = current
+    ? current.lesson.metadata.why
+    : "This is the next logical step in your curriculum.";
+  let whatCanWait = nextWorkflowStep && current
+    ? `Later: ${nextWorkflowStep.label} - ${cleanLessonTitle(current.lesson.title)}`
+    : nextLesson ? `Later: ${cleanLessonTitle(nextLesson.title)}` : "Later: Advanced Production Projects";
+  let blocking = "";
+  let nextLessonHint = nextLesson ? `Complete your current lesson to unlock ${cleanLessonTitle(nextLesson.title)}.` : "Graduation!";
+
+  // 1. Review Gap Analysis
+  if (needingReview.length > 5) {
+    blocking = `You have ${needingReview.length} pending reviews. Memory retention is decaying. Clear them before moving on.`; 
+  }
+
+  // 2. Problem Solving Gap
+  const psProgress = progress.problemSolvingProgress;
+  const feProgress = progress.frontendProgress;
+  if (feProgress.overallCompletion > psProgress.overallCompletion + 20) {
+    why = "Your Frontend track is moving much faster than your Problem Solving. We need to balance your algorithmic skills with your framework knowledge.";
+    if (suggestedProblem) {
+      whatToStudy = `[Catch Up] ${cleanLessonTitle(suggestedProblem.title)}`;
+    }
+  }
+
+  // 3. Struggle Analysis
+  const struggling = roadmap.flatMap(s => s.modules.flatMap(m => m.lessons)).filter(l => l.status === "completed" && l.mastery < 50);
+  if (struggling.length > 0 && current) {
+    const worst = struggling.sort((a, b) => a.mastery - b.mastery)[0];
+    if (worst) {
+      why = `You still struggle with ${worst.title} (${worst.mastery}% mastery). Review it before diving deeper into ${current.lesson.title}.`;
+    }
+  } else if (current && current.lesson.status === "needs-review") {
+    why = "Spaced repetition says this is due today. Reviewing it now will keep the memory alive and prevent backsliding.";
+  } else if (current) {
+    if (activeWorkflowStep?.id === "mini-project") {
+      why = "You've studied the theory, now it's time to solidify it by building a project.";
+    } else if (activeWorkflowStep?.id === "problem-solving") {
+      why = "Applying this concept to algorithmic problems will ensure you deeply understand it.";
+    } else if (activeWorkflowStep?.id === "exercises") {
+      why = "You already learned the concept. Exercises turn it into muscle memory.";
+    } else if (activeWorkflowStep?.id === "review") {
+      why = "Review protects your progress and keeps the lesson available for future steps.";
+    } else if (activeWorkflowStep?.id === "mock-interview") {
+      why = "Mock interviews are the final pressure test before the next lesson unlocks.";
+    } else {
+      why = current.lesson.metadata.why;
+    }
+  }
+
+  const lockedDueToPrereq = roadmap.flatMap(s => s.modules.flatMap(m => m.lessons)).find(l => l.status === "locked" && l.prerequisites.length > 0);
+  if (lockedDueToPrereq && current && !blocking) {
+      blocking = `Locked: Complete ${cleanLessonTitle(current.lesson.title)} to unlock ${cleanLessonTitle(lockedDueToPrereq.title)}.`;
+  }
+
+  if (current && currentStepLabel && currentLessonTasks.length > 0) {
+    const actionableTask = currentLessonTasks.find((step) => step.status === "not-started" || step.status === "locked");
+    if (actionableTask) {
+      whatToStudy = `${actionableTask.label}: ${cleanLessonTitle(current.lesson.title)}`;
+    }
+  }
+
+  if (current && activeWorkflowStep?.id === "review") {
+    whatCanWait = nextLesson ? `Later: ${cleanLessonTitle(nextLesson.title)}` : whatCanWait;
+  }
 
   return {
     currentLesson: current?.lesson ?? null,
+    currentStage: current?.stage ?? null,
+    currentTrack: current?.stage.track ?? null,
     nextLesson,
-    blockedLessons,
     needingReview,
-    strongestStage,
-    weakestStage
+    suggestedProblem,
+    estimatedCompletionDate,
+    currentLessonTasks,
+    mentorMessages: {
+      whatToStudy,
+      why,
+      whatCanWait,
+      blocking,
+      nextLesson: nextLessonHint
+    }
   };
 }
