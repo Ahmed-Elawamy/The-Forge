@@ -18,9 +18,9 @@ function useDailyEngine() {
     return {
         ...snapshot,
         sync: dailyEngine_1.DailyEngine.sync,
-        togglePreviewTomorrow: dailyEngine_1.DailyEngine.togglePreviewTomorrow,
         completeTask: dailyEngine_1.DailyEngine.completeTask,
         markTaskDone: dailyEngine_1.DailyEngine.markTaskDone,
+        continueToTomorrow: dailyEngine_1.DailyEngine.continueToTomorrow,
         reset: dailyEngine_1.DailyEngine.reset,
     };
 }

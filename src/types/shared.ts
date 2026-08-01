@@ -168,10 +168,16 @@ export interface DailyTask {
   actionId?: WorkflowStepType;
 }
 
+export interface DailyAssignment {
+  track: DailyTask["track"];
+  lessonId: string;
+  completed: boolean;
+}
+
 export interface DailyPlan {
-  date: string;
-  tasks: DailyTask[];
-  estimatedTotalMinutes: number;
+  planningDate: string;
+  assignments: DailyAssignment[];
+  version?: number;
 }
 
 export interface StudyGoal {

@@ -25,8 +25,7 @@ function findActiveWorkflowStep(lesson: Lesson) {
     return null;
   }
 
-  const activeStep = lesson.workflow.find((step) => step.status !== "completed" && step.status !== "locked") ?? null;
-  return activeStep;
+  return lesson.workflow.find((step) => step.status === "not-started") ?? null;
 }
 
 function getCurrentLessonForTrack(roadmap: Stage[], track: DailyTask["track"]) {
@@ -35,7 +34,7 @@ function getCurrentLessonForTrack(roadmap: Stage[], track: DailyTask["track"]) {
   for (const stage of stages) {
     for (const module of stage.modules) {
       for (const lesson of module.lessons) {
-        if (lesson.status !== "completed") {
+        if (lesson.status !== "completed" && lesson.status !== "locked") {
           return { stage, module, lesson };
         }
       }
@@ -62,79 +61,32 @@ export function getCurrentProblemSolvingLesson(roadmap: Stage[]) {
 }
 
 /**
- * Returns exactly one task per track based on current roadmap state.
- * Each task represents the current active lesson and its active workflow step.
- * This is a read-only projection of the roadmap - no time-based scheduling.
+ * Returns exactly one task per active track based on current roadmap state.
+ * Each task represents the current lesson assignment for that track.
+ * Completion is tracked separately by the daily plan store.
  */
 export function getTodayTasks(roadmap: Stage[]): DailyTask[] {
   const tasks: DailyTask[] = [];
 
-  const frontendLesson = getCurrentFrontendLesson(roadmap);
-  if (frontendLesson) {
-    const activeStep = findActiveWorkflowStep(frontendLesson.lesson);
-    if (activeStep) {
-      const task: DailyTask = {
-        id: `task:frontend:${frontendLesson.lesson.id}`,
-        title: cleanLessonTitle(frontendLesson.lesson.title),
-        category: getStepCategory(activeStep.id),
-        isDone: frontendLesson.lesson.completionPercentage > 0,
-        track: "frontend",
-        lessonId: frontendLesson.lesson.id,
-        actionId: activeStep.id,
-      };
-      tasks.push(task);
-    }
-  }
+  const lessons: Array<NonNullable<ReturnType<typeof getCurrentFrontendLesson>>> = [
+    getCurrentFrontendLesson(roadmap),
+    getCurrentAlgorithmsLesson(roadmap),
+    getCurrentDataStructuresLesson(roadmap),
+    getCurrentProblemSolvingLesson(roadmap),
+  ].filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
 
-  const algorithmsLesson = getCurrentAlgorithmsLesson(roadmap);
-  if (algorithmsLesson) {
-    const activeStep = findActiveWorkflowStep(algorithmsLesson.lesson);
-    if (activeStep) {
-      const task: DailyTask = {
-        id: `task:algorithms:${algorithmsLesson.lesson.id}`,
-        title: cleanLessonTitle(algorithmsLesson.lesson.title),
-        category: getStepCategory(activeStep.id),
-        isDone: algorithmsLesson.lesson.completionPercentage > 0,
-        track: "algorithms",
-        lessonId: algorithmsLesson.lesson.id,
-        actionId: activeStep.id,
-      };
-      tasks.push(task);
-    }
-  }
-
-  const dataStructuresLesson = getCurrentDataStructuresLesson(roadmap);
-  if (dataStructuresLesson) {
-    const activeStep = findActiveWorkflowStep(dataStructuresLesson.lesson);
-    if (activeStep) {
-      const task: DailyTask = {
-        id: `task:data-structures:${dataStructuresLesson.lesson.id}`,
-        title: cleanLessonTitle(dataStructuresLesson.lesson.title),
-        category: getStepCategory(activeStep.id),
-        isDone: dataStructuresLesson.lesson.completionPercentage > 0,
-        track: "data-structures",
-        lessonId: dataStructuresLesson.lesson.id,
-        actionId: activeStep.id,
-      };
-      tasks.push(task);
-    }
-  }
-
-  const psLesson = getCurrentProblemSolvingLesson(roadmap);
-  if (psLesson) {
-    const activeStep = findActiveWorkflowStep(psLesson.lesson);
-    if (activeStep) {
-      const task: DailyTask = {
-        id: `task:problem-solving:${psLesson.lesson.id}`,
-        title: cleanLessonTitle(psLesson.lesson.title),
-        category: getStepCategory(activeStep.id),
-        isDone: psLesson.lesson.completionPercentage > 0,
-        track: "problem-solving",
-        lessonId: psLesson.lesson.id,
-        actionId: activeStep.id,
-      };
-      tasks.push(task);
-    }
+  for (const item of lessons) {
+    const activeStep = findActiveWorkflowStep(item.lesson);
+    const task: DailyTask = {
+      id: `task:${item.stage.track}:${item.lesson.id}`,
+      title: cleanLessonTitle(item.lesson.title),
+      category: activeStep ? getStepCategory(activeStep.id) : "study",
+      isDone: false,
+      track: item.stage.track as DailyTask["track"],
+      lessonId: item.lesson.id,
+      actionId: activeStep?.id,
+    };
+    tasks.push(task);
   }
   return tasks;
 }

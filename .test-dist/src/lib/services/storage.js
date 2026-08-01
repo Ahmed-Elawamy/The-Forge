@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.storage = exports.DAILY_ENGINE_SOURCE_ID = exports.storageKeys = void 0;
 const dataProvider_1 = require("@/lib/repositories/dataProvider");
 const studySessionLifecycle_1 = require("@/lib/services/studySessionLifecycle");
+const roadmapEngine_1 = require("@/features/roadmap/utils/roadmapEngine");
 exports.storageKeys = {
     studySessions: "study-sessions",
     goals: "study-goals",
@@ -16,6 +17,7 @@ exports.storageKeys = {
     skills: "skills",
     interviewPrep: "interview-prep",
     lastLessonId: "last-lesson-id",
+    todayPlan: "today-plan",
     pomodoroEngine: "pomodoro-engine",
     pomodoroWidgetPrefs: "pomodoro-widget-prefs",
 };
@@ -32,11 +34,7 @@ const defaultSettings = {
     locale: "ar",
 };
 function getTodayDateStr() {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, "0");
-    const day = String(today.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
+    return (0, roadmapEngine_1.getTodayDateStr)();
 }
 exports.storage = {
     getStudySessions: () => dataProvider_1.dataProvider.get(exports.storageKeys.studySessions, []),
@@ -63,6 +61,12 @@ exports.storage = {
     saveRoadmap: (roadmap, options) => {
         return dataProvider_1.dataProvider.set(exports.storageKeys.roadmap, roadmap, options);
     },
+    getTodayPlan: () => dataProvider_1.dataProvider.get(exports.storageKeys.todayPlan, {
+        planningDate: getTodayDateStr(),
+        completedTaskIds: [],
+    }),
+    saveTodayPlan: (plan, options) => dataProvider_1.dataProvider.set(exports.storageKeys.todayPlan, plan, options),
+    resetTodayPlan: async () => dataProvider_1.dataProvider.remove(exports.storageKeys.todayPlan),
     getSkills: () => dataProvider_1.dataProvider.get(exports.storageKeys.skills, []),
     saveSkills: (skills) => dataProvider_1.dataProvider.set(exports.storageKeys.skills, skills),
     getInterviewPrep: () => dataProvider_1.dataProvider.get(exports.storageKeys.interviewPrep, { weakAreas: "", companyNotes: "" }),

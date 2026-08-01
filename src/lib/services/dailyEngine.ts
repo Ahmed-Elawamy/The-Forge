@@ -1,101 +1,96 @@
 import { defaultRoadmap } from "@/features/roadmap/data/defaultRoadmap";
-import { getTodayDateStr, recalculateRoadmap, completeWorkflowStep } from "@/features/roadmap/utils/roadmapEngine";
-import { buildTodayMissionCards, getTodayTasks, type TodayMissionCard } from "@/lib/services/daily";
+import { recalculateRoadmap } from "@/features/roadmap/utils/roadmapEngine";
 import { subscribeStorageChanged } from "@/lib/services/appEvents";
+import { advanceDailyPlan, buildInitialDailyPlan, normalizeDailyPlan } from "@/lib/services/dailyPlanner";
 import { DAILY_ENGINE_SOURCE_ID, storage } from "@/lib/services/storage";
-import type { DailyTask, Stage } from "@/types/shared";
-import type { StudyGoal, StudySession } from "@/types/shared";
-
-// Simulate completing all current tasks to project tomorrow's state
-function simulateTomorrow(roadmap: Stage[], sessions: StudySession[], todayStr: string): Stage[] {
-  let virtualRoadmap = JSON.parse(JSON.stringify(roadmap)) as Stage[];
-  const todayTasks = getTodayTasks(virtualRoadmap);
-  
-  // Complete all current tasks
-  for (const task of todayTasks) {
-    if (task.lessonId && task.actionId) {
-      virtualRoadmap = completeWorkflowStep(virtualRoadmap, task.lessonId, task.actionId, sessions, todayStr);
-    }
-  }
-  
-  return recalculateRoadmap(virtualRoadmap, sessions, todayStr);
-}
+import type { DailyPlan, DailyTask, Lesson, Stage } from "@/types/shared";
+import type { StudySession } from "@/types/shared";
+import { getTodayDateStr } from "@/features/roadmap/utils/roadmapEngine";
 
 type DailyEngineSnapshot = {
-  missionCards: TodayMissionCard[];
+  planningDate: string;
   todayTasks: DailyTask[];
-  previewTomorrow: boolean;
   hydrated: boolean;
+  isAdvancing: boolean;
 };
 
 type DailyEngineContext = {
   roadmap: Stage[];
   sessions: StudySession[];
-  goal: StudyGoal;
-  todayStr: string;
+  plan: DailyPlan;
 };
 
-const DEFAULT_GOAL: StudyGoal = {
-  id: "daily",
-  targetStudyHours: 3,
-  targetLessons: 1,
-  targetProblems: 2,
-};
-
-const RELEVANT_KEYS = new Set(["roadmap", "study-sessions", "goals"]);
+const RELEVANT_KEYS = new Set(["roadmap", "study-sessions", "today-plan"]);
 
 function getDefaultSnapshot(): DailyEngineSnapshot {
   return {
-    missionCards: [],
+    planningDate: getTodayDateStr(),
     todayTasks: [],
-    previewTomorrow: false,
     hydrated: false,
+    isAdvancing: false,
   };
 }
 
-function buildContext(roadmap: Stage[], sessions: StudySession[], goal: StudyGoal, todayStr: string): DailyEngineContext {
-  const refreshedRoadmap = recalculateRoadmap(roadmap, sessions, todayStr);
-  return {
-    roadmap: refreshedRoadmap,
-    sessions,
-    goal,
-    todayStr,
-  };
+function hasLegacyCompletedTaskIds(plan: unknown): plan is { planningDate?: string; completedTaskIds: string[] } {
+  return Boolean(plan)
+    && typeof plan === "object"
+    && Array.isArray((plan as { completedTaskIds?: unknown }).completedTaskIds)
+    && !Array.isArray((plan as { assignments?: unknown }).assignments);
 }
 
-function createSnapshot(context: DailyEngineContext, previewTomorrow: boolean = false): DailyEngineSnapshot {
-  const roadmapToUse = previewTomorrow 
-    ? simulateTomorrow(context.roadmap, context.sessions, context.todayStr)
-    : context.roadmap;
+function hasAssignments(plan: unknown): plan is DailyPlan {
+  return Boolean(plan)
+    && typeof plan === "object"
+    && Array.isArray((plan as { assignments?: unknown }).assignments);
+}
 
-  const todayTasks = getTodayTasks(roadmapToUse);
-  const missionCards = buildTodayMissionCards(roadmapToUse);
+function findLessonInRoadmap(roadmap: Stage[], lessonId: string): Lesson | null {
+  for (const stage of roadmap) {
+    for (const module of stage.modules) {
+      for (const lesson of module.lessons) {
+        if (lesson.id === lessonId) {
+          return lesson;
+        }
+      }
+    }
+  }
 
-  const snapshot = {
-    missionCards,
-    todayTasks,
-    previewTomorrow,
-    hydrated: true,
-  };
-  return snapshot;
+  return null;
+}
+
+function buildTodayTasks(plan: DailyPlan, roadmap: Stage[]): DailyTask[] {
+  return plan.assignments.map((assignment) => {
+    const lesson = findLessonInRoadmap(roadmap, assignment.lessonId);
+    const title = lesson?.title ?? assignment.lessonId;
+
+    return {
+      id: `daily:${assignment.track}:${assignment.lessonId}`,
+      title,
+      category: "study",
+      isDone: assignment.completed,
+      track: assignment.track,
+      lessonId: assignment.lessonId,
+    };
+  });
 }
 
 function getSnapshotKey(snapshot: DailyEngineSnapshot) {
   return JSON.stringify({
-    todayTaskIds: snapshot.todayTasks.map((task) => task.id),
-    missionCardIds: snapshot.missionCards.map((card) => card.track),
-    missionProgress: snapshot.missionCards.map((card) => card.progress),
-    previewTomorrow: snapshot.previewTomorrow,
+    planningDate: snapshot.planningDate,
+    taskIds: snapshot.todayTasks.map((task) => task.id),
+    completed: snapshot.todayTasks.filter((task) => task.isDone).map((task) => task.id),
+    isAdvancing: snapshot.isAdvancing,
   });
 }
 
 let state: DailyEngineSnapshot = getDefaultSnapshot();
 let hydrationPromise: Promise<void> | null = null;
+let completionPromise: Promise<void> | null = null;
+let advancePromise: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 let unsubscribeStorage: (() => void) | null = null;
 let unsubscribeVisibility: (() => void) | null = null;
 let lastSnapshotKey = getSnapshotKey(state);
-let completionQueue: Promise<void> = Promise.resolve();
 
 function replaceState(nextState: DailyEngineSnapshot) {
   state = nextState;
@@ -105,21 +100,65 @@ function replaceState(nextState: DailyEngineSnapshot) {
   }
 }
 
-async function loadContext(todayStr = getTodayDateStr()): Promise<DailyEngineContext> {
-  const [storedRoadmap, sessions, goal] = await Promise.all([
-    storage.getRoadmap(defaultRoadmap),
-    storage.getStudySessions(),
-    storage.getGoals(),
-  ]);
-
-  return buildContext(storedRoadmap, sessions, goal ?? DEFAULT_GOAL, todayStr);
+function patchState(partialState: Partial<DailyEngineSnapshot>) {
+  replaceState({
+    ...state,
+    ...partialState,
+  });
 }
 
-async function regenerate(todayStr = getTodayDateStr(), previewTomorrow: boolean = false) {
-  const context = await loadContext(todayStr);
-  const nextState = createSnapshot(context, previewTomorrow);
+async function loadContext(): Promise<DailyEngineContext> {
+  const [storedRoadmap, sessions, storedPlan] = await Promise.all([
+    storage.getRoadmap(defaultRoadmap),
+    storage.getStudySessions(),
+    storage.getTodayPlan(),
+  ]);
 
-  const nextKey = getSnapshotKey(nextState);
+  const roadmap = recalculateRoadmap(storedRoadmap, sessions);
+  const rawPlan = storedPlan as unknown;
+
+  let plan: DailyPlan;
+  if (hasAssignments(rawPlan) && rawPlan.assignments.length > 0) {
+    plan = normalizeDailyPlan(rawPlan);
+  } else if (hasLegacyCompletedTaskIds(rawPlan)) {
+    const initialPlan = buildInitialDailyPlan(roadmap, rawPlan.planningDate ?? getTodayDateStr());
+    const completedTaskIds = new Set(rawPlan.completedTaskIds);
+    plan = normalizeDailyPlan({
+      ...initialPlan,
+      assignments: initialPlan.assignments.map((assignment) => ({
+        ...assignment,
+        completed:
+          completedTaskIds.has(`daily:${assignment.track}:${assignment.lessonId}`)
+          || completedTaskIds.has(`task:${assignment.track}:${assignment.lessonId}`)
+          || completedTaskIds.has(assignment.lessonId),
+      })),
+    });
+    await storage.saveTodayPlan(plan, { sourceId: DAILY_ENGINE_SOURCE_ID });
+  } else {
+    plan = buildInitialDailyPlan(roadmap, getTodayDateStr());
+    await storage.saveTodayPlan(plan, { sourceId: DAILY_ENGINE_SOURCE_ID });
+  }
+
+  return {
+    roadmap,
+    sessions,
+    plan,
+  };
+}
+
+function createSnapshot(context: DailyEngineContext, isAdvancing: boolean = state.isAdvancing): DailyEngineSnapshot {
+  return {
+    planningDate: context.plan.planningDate,
+    todayTasks: buildTodayTasks(context.plan, context.roadmap),
+    hydrated: true,
+    isAdvancing,
+  };
+}
+
+async function regenerate() {
+  const context = await loadContext();
+  const nextState = createSnapshot(context);
+
   if (getSnapshotKey(nextState) !== lastSnapshotKey) {
     replaceState(nextState);
     return;
@@ -135,9 +174,11 @@ function startSubscriptions() {
       if (sourceId === DAILY_ENGINE_SOURCE_ID) {
         return;
       }
+
       if (!RELEVANT_KEYS.has(key)) {
         return;
       }
+
       void regenerate();
     });
   }
@@ -165,26 +206,87 @@ async function hydrate() {
   return hydrationPromise;
 }
 
+async function savePlan(nextPlan: DailyPlan) {
+  await storage.saveTodayPlan(nextPlan, { sourceId: DAILY_ENGINE_SOURCE_ID });
+  await regenerate();
+}
+
 async function completeTask(task: DailyTask) {
   const runCompletion = async () => {
     await hydrate();
 
-    if (!task.lessonId || !task.actionId) {
+    if (!task.lessonId) {
       return;
     }
 
-    const storedRoadmap = await storage.getRoadmap(defaultRoadmap);
-    const sessions = await storage.getStudySessions();
-    const todayStr = getTodayDateStr();
+    const context = await loadContext();
+    const targetAssignment = context.plan.assignments.find(
+      (assignment) => assignment.track === task.track && assignment.lessonId === task.lessonId,
+    );
 
-    const nextRoadmap = completeWorkflowStep(storedRoadmap, task.lessonId, task.actionId, sessions, todayStr);
-    await storage.saveRoadmap(nextRoadmap, { sourceId: DAILY_ENGINE_SOURCE_ID });
-    await regenerate(todayStr, state.previewTomorrow);
+    if (!targetAssignment || targetAssignment.completed) {
+      return;
+    }
+
+    const nextPlan: DailyPlan = {
+      planningDate: context.plan.planningDate,
+      assignments: context.plan.assignments.map((assignment) =>
+        assignment.track === task.track && assignment.lessonId === task.lessonId
+          ? { ...assignment, completed: true }
+          : assignment
+      ),
+      version: context.plan.version ?? 1,
+    };
+
+    await savePlan(nextPlan);
   };
 
-  const currentRun = completionQueue.then(runCompletion, runCompletion);
-  completionQueue = currentRun.then(() => undefined, () => undefined);
+  if (completionPromise) {
+    return completionPromise;
+  }
+
+  const currentRun = runCompletion().finally(() => {
+    completionPromise = null;
+  });
+  completionPromise = currentRun;
   await currentRun;
+}
+
+async function advanceToTomorrow() {
+  const runAdvance = async () => {
+    await hydrate();
+
+    if (state.isAdvancing) {
+      return;
+    }
+
+    if (!state.todayTasks.every((task) => task.isDone)) {
+      return;
+    }
+
+    patchState({ isAdvancing: true });
+    try {
+      const context = await loadContext();
+      if (!context.plan.assignments.every((assignment) => assignment.completed)) {
+        return;
+      }
+
+      const nextPlan = advanceDailyPlan(context.plan, context.roadmap);
+      await savePlan(nextPlan);
+    } finally {
+      patchState({ isAdvancing: false });
+    }
+  };
+
+  if (advancePromise) {
+    return advancePromise;
+  }
+
+  advancePromise = runAdvance().finally(() => {
+    advancePromise = null;
+  });
+
+  return advancePromise;
 }
 
 export const DailyEngine = {
@@ -206,16 +308,14 @@ export const DailyEngine = {
     await regenerate();
   },
 
-  async togglePreviewTomorrow() {
-    await hydrate();
-    const nextPreview = !state.previewTomorrow;
-    await regenerate(getTodayDateStr(), nextPreview);
-  },
-
   completeTask,
 
   async markTaskDone(task: DailyTask) {
     await completeTask(task);
+  },
+
+  async continueToTomorrow() {
+    await advanceToTomorrow();
   },
 
   async reset() {
@@ -228,7 +328,8 @@ export const DailyEngine = {
       unsubscribeVisibility = null;
     }
     hydrationPromise = null;
-    completionQueue = Promise.resolve();
+    completionPromise = null;
+    advancePromise = null;
     state = getDefaultSnapshot();
     lastSnapshotKey = getSnapshotKey(state);
   },

@@ -5,7 +5,7 @@ export default function TodayPage() {
   return (
     <AppShell
       title="Today"
-      subtitle="A simple todo list for today's study batch."
+      subtitle="Your daily lesson assignments for today."
       showRightPanel={false}
     >
       <TodayMission />

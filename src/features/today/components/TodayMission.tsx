@@ -34,6 +34,7 @@ function TaskRow({
       <button
         type="button"
         onClick={() => void onToggle(task)}
+        disabled={task.isDone}
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
           task.isDone ? "border-success bg-success text-canvas" : "border-border text-transparent hover:border-brand"
         }`}
@@ -67,8 +68,7 @@ export function TodayMission() {
   }
 
   const pendingTasks = engine.todayTasks ?? [];
-  const missionComplete = pendingTasks.length === 0;
-  const isPreview = engine.previewTomorrow;
+  const missionComplete = pendingTasks.length === 0 || pendingTasks.every((task) => task.isDone);
 
   const handleToggle = async (task: DailyTask) => {
     await engine.completeTask(task);
@@ -80,31 +80,28 @@ export function TodayMission() {
     router.push("/learning");
   };
 
-  const handlePreviewTomorrow = async () => {
-    await engine.togglePreviewTomorrow();
+  const handleContinueToTomorrow = async () => {
+    await engine.continueToTomorrow();
   };
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <section className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
-          {isPreview ? "Tomorrow's Mission" : "Today's Mission"}
+          Today's Mission
         </h1>
         <p className="text-sm text-ink-tertiary">
-          {isPreview 
-            ? "Preview of what you'll study tomorrow after completing today's tasks."
-            : "Focus on your daily study items. The remaining lesson workflow stays in Learning."
-          }
+          Focus on your assigned lessons for today. Progress still lives in the roadmap.
         </p>
       </section>
 
-      {missionComplete && !isPreview ? (
+      {missionComplete ? (
         <section className="rounded-2xl border border-border-subtle bg-surface-raised/70 p-6">
           <div className="text-2xl font-semibold text-ink-primary">Today's Mission Completed</div>
-          <p className="mt-2 text-sm text-ink-tertiary">Great work! See what's coming up tomorrow.</p>
+          <p className="mt-2 text-sm text-ink-tertiary">Great work! Move the plan forward to tomorrow.</p>
           <div className="mt-5">
-            <Button type="button" onClick={() => void handlePreviewTomorrow()}>
-              Preview Tomorrow
+            <Button type="button" onClick={() => void handleContinueToTomorrow()} disabled={engine.isAdvancing}>
+              Continue to Tomorrow
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -114,13 +111,6 @@ export function TodayMission() {
           {pendingTasks.map((task) => (
             <TaskRow key={task.id} task={task} onToggle={handleToggle} onContinue={handleContinue} />
           ))}
-          {isPreview && (
-            <div className="flex justify-center pt-4">
-              <Button type="button" variant="ghost" onClick={() => void handlePreviewTomorrow()}>
-                Back to Today
-              </Button>
-            </div>
-          )}
         </section>
       )}
     </div>

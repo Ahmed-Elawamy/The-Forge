@@ -23,15 +23,15 @@ export function useDailyEngine() {
   return {
     ...snapshot,
     sync: DailyEngine.sync,
-    togglePreviewTomorrow: DailyEngine.togglePreviewTomorrow,
     completeTask: DailyEngine.completeTask,
     markTaskDone: DailyEngine.markTaskDone,
+    continueToTomorrow: DailyEngine.continueToTomorrow,
     reset: DailyEngine.reset,
   } as const satisfies DailyEngineSnapshot & {
     sync: () => Promise<void>;
-    togglePreviewTomorrow: () => Promise<void>;
     completeTask: (task: DailyTask) => Promise<void>;
     markTaskDone: (task: DailyTask) => Promise<void>;
+    continueToTomorrow: () => Promise<void>;
     reset: () => Promise<void>;
   };
 }

@@ -14,7 +14,9 @@ import type {
   PomodoroWidgetPreferences,
   StudyGoal,
   StudySession,
+  DailyPlan,
 } from "@/types/shared";
+import { getTodayDateStr as getLocalTodayDateStr } from "@/features/roadmap/utils/roadmapEngine";
 
 export const storageKeys = {
   studySessions: "study-sessions",
@@ -29,6 +31,7 @@ export const storageKeys = {
   skills: "skills",
   interviewPrep: "interview-prep",
   lastLessonId: "last-lesson-id",
+  todayPlan: "today-plan",
   pomodoroEngine: "pomodoro-engine",
   pomodoroWidgetPrefs: "pomodoro-widget-prefs",
 } as const;
@@ -49,11 +52,7 @@ const defaultSettings: Settings = {
 };
 
 function getTodayDateStr() {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return getLocalTodayDateStr();
 }
 
 export const storage = {
@@ -89,6 +88,14 @@ export const storage = {
   saveRoadmap: (roadmap: Stage[], options?: { sourceId?: string }) => {
     return dataProvider.set(storageKeys.roadmap, roadmap, options);
   },
+
+  getTodayPlan: () => dataProvider.get<DailyPlan>(storageKeys.todayPlan, {
+    planningDate: getTodayDateStr(),
+    assignments: [],
+    version: 1,
+  }),
+  saveTodayPlan: (plan: DailyPlan, options?: { sourceId?: string }) => dataProvider.set(storageKeys.todayPlan, plan, options),
+  resetTodayPlan: async () => dataProvider.remove(storageKeys.todayPlan),
 
   getSkills: () => dataProvider.get<SkillTopic[]>(storageKeys.skills, []),
   saveSkills: (skills: SkillTopic[]) => dataProvider.set(storageKeys.skills, skills),
