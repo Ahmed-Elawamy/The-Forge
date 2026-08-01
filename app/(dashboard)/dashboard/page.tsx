@@ -184,7 +184,7 @@ export default function DashboardPage() {
           <OverallProgress 
             progress={data.overallProgress} 
             frontendProgress={data.frontendProgress}
-            csProgress={data.csProgress}
+            dataStructuresProgress={data.dataStructuresProgress}
             problemSolvingProgress={data.problemSolvingProgress}
             softwareEngineeringProgress={data.softwareEngineeringProgress}
             computerSystemsProgress={data.computerSystemsProgress}

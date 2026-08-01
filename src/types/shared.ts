@@ -11,6 +11,8 @@ export type Difficulty = "easy" | "medium" | "hard";
 
 export type TrackType =
   | "frontend"
+  | "algorithms"
+  | "data-structures"
   | "computer-science"
   | "problem-solving"
   | "software-engineering"
@@ -159,9 +161,9 @@ export interface DailyTask {
   id: string;
   title: string;
   category: "study" | "practice" | "project" | "review";
-  estimatedMinutes: number;
+  estimatedMinutes?: number; // Optional - for display only, not scheduling
   isDone: boolean;
-  track: "frontend" | "computer-science" | "problem-solving";
+  track: "frontend" | "algorithms" | "data-structures" | "problem-solving";
   lessonId?: string;
   actionId?: WorkflowStepType;
 }
@@ -170,12 +172,6 @@ export interface DailyPlan {
   date: string;
   tasks: DailyTask[];
   estimatedTotalMinutes: number;
-}
-
-export interface DailyScheduleState {
-  date: string;
-  generatedAt: number;
-  taskIds: string[];
 }
 
 export interface StudyGoal {
@@ -276,7 +272,8 @@ export interface RoadmapProgress {
   remainingLessons: number;
   estimatedRemainingMinutes: number;
   frontendProgress: TrackProgress;
-  csProgress: TrackProgress;
+  algorithmsProgress: TrackProgress;
+  dataStructuresProgress: TrackProgress;
   problemSolvingProgress: TrackProgress;
   softwareEngineeringProgress: TrackProgress;
   computerSystemsProgress: TrackProgress;

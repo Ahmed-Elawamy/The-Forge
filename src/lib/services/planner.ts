@@ -1,13 +1,12 @@
-import type { Stage, StudySession } from "@/types/shared";
-import { generateDailyPlan, DEFAULT_DAILY_HOURS } from "./daily";
-import { getTodayDateStr, addDaysToDate, recalculateRoadmap } from "@/features/roadmap/utils/roadmapEngine";
-import type { DailyPlan } from "@/types/shared";
+import type { Stage, StudySession, DailyTask } from "@/types/shared";
+import { getTodayDateStr, addDaysToDate, recalculateRoadmap, completeWorkflowStep } from "@/features/roadmap/utils/roadmapEngine";
+import { getTodayTasks } from "./daily";
 
 export interface WeeklyPlan {
   days: {
     date: string;
     dayName: string;
-    plan: DailyPlan;
+    tasks: DailyTask[];
     isRecovery: boolean;
   }[];
 }
@@ -21,7 +20,7 @@ const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frid
 export function generateWeeklyPlan(
   roadmap: Stage[],
   sessions: StudySession[],
-  availableDailyHours: number = DEFAULT_DAILY_HOURS,
+  availableDailyHours: number = 3,
   energyLevel: "Low" | "Normal" | "High" = "Normal"
 ): WeeklyPlan {
   // 1. Detect Recovery Mode
@@ -57,41 +56,19 @@ export function generateWeeklyPlan(
     const dateObj = new Date(currentDateStr + "T12:00:00");
     const dayName = DAY_NAMES[dateObj.getDay()] ?? "Sunday";
     
-    const dailyPlan = generateDailyPlan(virtualRoadmap, availableDailyHours, effectiveEnergy);
+    const dailyTasks = getTodayTasks(virtualRoadmap);
     
     weeklyPlan.days.push({
       date: currentDateStr,
       dayName,
-      plan: dailyPlan,
+      tasks: dailyTasks,
       isRecovery: isRecovery && i < 3 // First 3 days act as recovery
     });
 
     // Simulate completing all tasks for the day to project tomorrow
-    for (const task of dailyPlan.tasks) {
-      if (task.category === "review" && task.lessonId) {
-        // Simple simulation of review completion
-        virtualRoadmap = virtualRoadmap.map(s => ({
-          ...s,
-          modules: s.modules.map(m => ({
-            ...m,
-            lessons: m.lessons.map(l => l.id === task.lessonId ? { ...l, status: "completed" } : l)
-          }))
-        }));
-      } else if (task.lessonId && task.actionId) {
-        // Complete the step
-        for (const stage of virtualRoadmap) {
-          for (const mod of stage.modules) {
-            for (const les of mod.lessons) {
-              if (les.id === task.lessonId) {
-                const step = les.workflow.find(w => w.id === task.actionId);
-                if (step) {
-                  step.status = "completed";
-                  step.completionPercentage = 100;
-                }
-              }
-            }
-          }
-        }
+    for (const task of dailyTasks) {
+      if (task.lessonId && task.actionId) {
+        virtualRoadmap = completeWorkflowStep(virtualRoadmap, task.lessonId, task.actionId, sessions, currentDateStr);
       }
     }
     

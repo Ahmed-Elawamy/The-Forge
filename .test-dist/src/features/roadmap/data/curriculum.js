@@ -533,34 +533,37 @@ const CAREER_PREPARATION_STAGES = [
         ],
     },
 ];
-// ─── Track 2: Computer Science ────────────────────────────────────────────────
-const CS_STAGES = [
-    { id: "computer-science.big-o", track: "computer-science", title: "Big O Notation", modules: [csModule("big-o", "Big O Notation")] },
-    { id: "computer-science.arrays", track: "computer-science", title: "Arrays", modules: [csModule("arrays", "Arrays")] },
-    { id: "computer-science.strings", track: "computer-science", title: "Strings", modules: [csModule("strings", "Strings")] },
-    { id: "computer-science.hash-tables", track: "computer-science", title: "Hash Tables", modules: [csModule("hash-tables", "Hash Tables")] },
-    { id: "computer-science.stack", track: "computer-science", title: "Stack", modules: [csModule("stack", "Stack")] },
-    { id: "computer-science.queue", track: "computer-science", title: "Queue", modules: [csModule("queue", "Queue")] },
-    { id: "computer-science.linked-list", track: "computer-science", title: "Linked List", modules: [csModule("linked-list", "Linked List")] },
-    { id: "computer-science.recursion", track: "computer-science", title: "Recursion", modules: [csModule("recursion", "Recursion")] },
-    { id: "computer-science.trees", track: "computer-science", title: "Trees", modules: [csModule("trees", "Trees")] },
-    { id: "computer-science.bst", track: "computer-science", title: "Binary Search Tree", modules: [csModule("bst", "Binary Search Tree")] },
-    { id: "computer-science.heap", track: "computer-science", title: "Heap", modules: [csModule("heap", "Heap")] },
-    { id: "computer-science.trie", track: "computer-science", title: "Trie", modules: [csModule("trie", "Trie")] },
-    { id: "computer-science.graphs", track: "computer-science", title: "Graphs", modules: [csModule("graphs", "Graphs")] },
-    { id: "computer-science.dfs", track: "computer-science", title: "DFS", modules: [csModule("dfs", "Depth-First Search")] },
-    { id: "computer-science.bfs", track: "computer-science", title: "BFS", modules: [csModule("bfs", "Breadth-First Search")] },
-    { id: "computer-science.sorting", track: "computer-science", title: "Sorting Algorithms", modules: [csModule("sorting", "Sorting Algorithms")] },
-    { id: "computer-science.searching", track: "computer-science", title: "Searching Algorithms", modules: [csModule("searching", "Searching Algorithms")] },
-    { id: "computer-science.greedy", track: "computer-science", title: "Greedy", modules: [csModule("greedy", "Greedy Algorithms")] },
-    { id: "computer-science.backtracking", track: "computer-science", title: "Backtracking", modules: [csModule("backtracking", "Backtracking")] },
-    { id: "computer-science.dynamic-programming", track: "computer-science", title: "Dynamic Programming", modules: [csModule("dynamic-programming", "Dynamic Programming")] },
-    { id: "computer-science.bit-manipulation", track: "computer-science", title: "Bit Manipulation", modules: [csModule("bit-manipulation", "Bit Manipulation")] },
-    { id: "computer-science.segment-tree", track: "computer-science", title: "Segment Tree", modules: [csModule("segment-tree", "Segment Tree")] },
-    { id: "computer-science.union-find", track: "computer-science", title: "Union-Find", modules: [csModule("union-find", "Union-Find / Disjoint Set")] },
-    { id: "computer-science.system-design", track: "computer-science", title: "System Design Fundamentals", modules: [csModule("system-design", "System Design Fundamentals")] },
+// ─── Track 2: Algorithms ─────────────────────────────────────────────────────
+const ALGORITHMS_STAGES = [
+    { id: "algorithms.big-o", track: "algorithms", title: "Big O Notation", modules: [csModule("big-o", "Big O Notation")] },
+    { id: "algorithms.strings", track: "algorithms", title: "Strings", modules: [csModule("strings", "Strings")] },
+    { id: "algorithms.recursion", track: "algorithms", title: "Recursion", modules: [csModule("recursion", "Recursion")] },
+    { id: "algorithms.sorting", track: "algorithms", title: "Sorting Algorithms", modules: [csModule("sorting", "Sorting Algorithms")] },
+    { id: "algorithms.searching", track: "algorithms", title: "Searching Algorithms", modules: [csModule("searching", "Searching Algorithms")] },
+    { id: "algorithms.greedy", track: "algorithms", title: "Greedy", modules: [csModule("greedy", "Greedy Algorithms")] },
+    { id: "algorithms.backtracking", track: "algorithms", title: "Backtracking", modules: [csModule("backtracking", "Backtracking")] },
+    { id: "algorithms.dynamic-programming", track: "algorithms", title: "Dynamic Programming", modules: [csModule("ynamic-programming", "Dynamic Programming")] },
+    { id: "algorithms.bit-manipulation", track: "algorithms", title: "Bit Manipulation", modules: [csModule("bit-manipulation", "Bit Manipulation")] },
+    { id: "algorithms.segment-tree", track: "algorithms", title: "Segment Tree", modules: [csModule("segment-tree", "Segment Tree")] },
+    { id: "algorithms.union-find", track: "algorithms", title: "Union-Find", modules: [csModule("union-find", "Union-Find / Disjoint Set")] },
+    { id: "algorithms.system-design", track: "algorithms", title: "System Design Fundamentals", modules: [csModule("system-design", "System Design Fundamentals")] },
 ];
-// ─── Track 3: Problem Solving ─────────────────────────────────────────────────
+// ─── Track 3: Data Structures ─────────────────────────────────────────────────
+const DATA_STRUCTURES_STAGES = [
+    { id: "data-structures.arrays", track: "data-structures", title: "Arrays", modules: [csModule("arrays", "Arrays")] },
+    { id: "data-structures.hash-tables", track: "data-structures", title: "Hash Tables", modules: [csModule("hash-tables", "Hash Tables")] },
+    { id: "data-structures.stack", track: "data-structures", title: "Stack", modules: [csModule("stack", "Stack")] },
+    { id: "data-structures.queue", track: "data-structures", title: "Queue", modules: [csModule("queue", "Queue")] },
+    { id: "data-structures.linked-list", track: "data-structures", title: "Linked List", modules: [csModule("linked-list", "Linked List")] },
+    { id: "data-structures.trees", track: "data-structures", title: "Trees", modules: [csModule("trees", "Trees")] },
+    { id: "data-structures.bst", track: "data-structures", title: "Binary Search Tree", modules: [csModule("bst", "Binary Search Tree")] },
+    { id: "data-structures.heap", track: "data-structures", title: "Heap", modules: [csModule("heap", "Heap")] },
+    { id: "data-structures.trie", track: "data-structures", title: "Trie", modules: [csModule("trie", "Trie")] },
+    { id: "data-structures.graphs", track: "data-structures", title: "Graphs", modules: [csModule("graphs", "Graphs")] },
+    { id: "data-structures.dfs", track: "data-structures", title: "DFS", modules: [csModule("dfs", "Depth-First Search")] },
+    { id: "data-structures.bfs", track: "data-structures", title: "BFS", modules: [csModule("bfs", "Breadth-First Search")] },
+];
+// ─── Track 4: Problem Solving ─────────────────────────────────────────────────
 const PS_STAGES = [
     { id: "problem-solving.foundations", track: "problem-solving", title: "Programming Foundations", modules: [psModule("foundations", "Programming Foundations", 20)] },
     { id: "problem-solving.easy", track: "problem-solving", title: "Easy Problems", modules: [psModule("easy", "Easy Problems", 30)] },
@@ -594,7 +597,8 @@ exports.curriculumBlueprint = {
         ...DEBUGGING_STAGES,
         ...ENGINEERING_SKILLS_STAGES,
         ...CAREER_PREPARATION_STAGES,
-        ...CS_STAGES,
+        ...ALGORITHMS_STAGES,
+        ...DATA_STRUCTURES_STAGES,
         ...PS_STAGES,
     ],
 };

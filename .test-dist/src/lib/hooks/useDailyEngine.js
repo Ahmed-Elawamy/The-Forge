@@ -17,9 +17,8 @@ function useDailyEngine() {
     }, []);
     return {
         ...snapshot,
-        generateTodayPlan: dailyEngine_1.DailyEngine.generateTodayPlan,
         sync: dailyEngine_1.DailyEngine.sync,
-        generateNextBatch: dailyEngine_1.DailyEngine.generateNextBatch,
+        togglePreviewTomorrow: dailyEngine_1.DailyEngine.togglePreviewTomorrow,
         completeTask: dailyEngine_1.DailyEngine.completeTask,
         markTaskDone: dailyEngine_1.DailyEngine.markTaskDone,
         reset: dailyEngine_1.DailyEngine.reset,

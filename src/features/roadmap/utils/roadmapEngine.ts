@@ -247,21 +247,29 @@ export function recalculateRoadmap(roadmap: Stage[], sessions: StudySession[], t
 export function completeWorkflowStep(roadmap: Stage[], lessonId: string, stepId: WorkflowStepType, sessions: StudySession[], todayStr = getTodayDateStr()): Stage[] {
   const nextRoadmap = JSON.parse(JSON.stringify(roadmap)) as Stage[];
 
+  let lessonFound = false;
+  let stepFound = false;
+
   for (const stage of nextRoadmap) {
     for (const mod of stage.modules) {
       for (const les of mod.lessons) {
         if (les.id === lessonId) {
+          lessonFound = true;
           const step = les.workflow.find(w => w.id === stepId);
-          if (step && step.status !== "locked") {
-            step.status = "completed";
-            step.completionPercentage = 100;
+          if (step) {
+            stepFound = true;
+            if (step.status !== "locked") {
+              step.status = "completed";
+              step.completionPercentage = 100;
+            }
           }
         }
       }
     }
   }
 
-  return recalculateRoadmap(nextRoadmap, sessions, todayStr);
+  const result = recalculateRoadmap(nextRoadmap, sessions, todayStr);
+  return result;
 }
 
 /**
@@ -367,7 +375,8 @@ export function getRoadmapProgress(roadmap: Stage[]): RoadmapProgress {
     remainingLessons,
     estimatedRemainingMinutes: Math.round(estimatedRemainingHours * 60),
     frontendProgress: getTrackProgress("frontend"),
-    csProgress: getTrackProgress("computer-science"),
+    algorithmsProgress: getTrackProgress("algorithms"),
+    dataStructuresProgress: getTrackProgress("data-structures"),
     problemSolvingProgress: getTrackProgress("problem-solving"),
     softwareEngineeringProgress: getTrackProgress("software-engineering"),
     computerSystemsProgress: getTrackProgress("computer-systems"),

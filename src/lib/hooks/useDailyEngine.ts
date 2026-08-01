@@ -22,16 +22,14 @@ export function useDailyEngine() {
 
   return {
     ...snapshot,
-    generateTodayPlan: DailyEngine.generateTodayPlan,
     sync: DailyEngine.sync,
-    generateNextBatch: DailyEngine.generateNextBatch,
+    togglePreviewTomorrow: DailyEngine.togglePreviewTomorrow,
     completeTask: DailyEngine.completeTask,
     markTaskDone: DailyEngine.markTaskDone,
     reset: DailyEngine.reset,
   } as const satisfies DailyEngineSnapshot & {
-    generateTodayPlan: () => Promise<import("@/types/shared").DailyPlan>;
     sync: () => Promise<void>;
-    generateNextBatch: () => Promise<void>;
+    togglePreviewTomorrow: () => Promise<void>;
     completeTask: (task: DailyTask) => Promise<void>;
     markTaskDone: (task: DailyTask) => Promise<void>;
     reset: () => Promise<void>;

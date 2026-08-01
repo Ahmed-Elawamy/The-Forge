@@ -101,7 +101,7 @@ export function buildDashboardSnapshot(params: {
     averageWeeklyStudyTime: Number((totalHours / activeWeeks).toFixed(1)),
     overallProgress: roadmapProgress.overallCompletion,
     frontendProgress: roadmapProgress.frontendProgress.overallCompletion,
-    csProgress: roadmapProgress.csProgress.overallCompletion,
+    dataStructuresProgress: roadmapProgress.dataStructuresProgress.overallCompletion,
     problemSolvingProgress: roadmapProgress.problemSolvingProgress.overallCompletion,
     softwareEngineeringProgress: roadmapProgress.softwareEngineeringProgress.overallCompletion,
     computerSystemsProgress: roadmapProgress.computerSystemsProgress.overallCompletion,

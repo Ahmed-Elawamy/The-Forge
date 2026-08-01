@@ -34,7 +34,7 @@ export interface DashboardSnapshot {
   averageWeeklyStudyTime: number;
   overallProgress: number;
   frontendProgress: number;
-  csProgress: number;
+  dataStructuresProgress: number;
   problemSolvingProgress: number;
   softwareEngineeringProgress: number;
   computerSystemsProgress: number;

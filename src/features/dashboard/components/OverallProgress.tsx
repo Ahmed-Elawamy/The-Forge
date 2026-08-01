@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 interface OverallProgressProps {
   progress: number;
   frontendProgress: number;
-  csProgress: number;
+  dataStructuresProgress: number;
   problemSolvingProgress: number;
   softwareEngineeringProgress: number;
   computerSystemsProgress: number;
@@ -15,7 +15,7 @@ interface OverallProgressProps {
 export function OverallProgress({ 
   progress, 
   frontendProgress, 
-  csProgress, 
+  dataStructuresProgress, 
   problemSolvingProgress,
   softwareEngineeringProgress,
   computerSystemsProgress,
@@ -65,7 +65,7 @@ export function OverallProgress({
 
         <div className="w-full flex flex-col gap-2.5 px-2 pb-1 pt-2">
           <TrackProgressBar label="Frontend Engineering" progress={frontendProgress} color="bg-brand" />
-          <TrackProgressBar label="Computer Science" progress={csProgress} color="bg-success" />
+          <TrackProgressBar label="Computer Science" progress={dataStructuresProgress} color="bg-success" />
           <TrackProgressBar label="Problem Solving" progress={problemSolvingProgress} color="bg-warning" />
           <TrackProgressBar label="Software Engineering" progress={softwareEngineeringProgress} color="bg-sky-500" />
           <TrackProgressBar label="Computer Systems" progress={computerSystemsProgress} color="bg-cyan-500" />

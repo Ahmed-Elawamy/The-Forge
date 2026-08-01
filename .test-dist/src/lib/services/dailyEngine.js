@@ -6,35 +6,31 @@ const roadmapEngine_1 = require("@/features/roadmap/utils/roadmapEngine");
 const daily_1 = require("@/lib/services/daily");
 const appEvents_1 = require("@/lib/services/appEvents");
 const storage_1 = require("@/lib/services/storage");
+// Simulate completing all current tasks to project tomorrow's state
+function simulateTomorrow(roadmap, sessions, todayStr) {
+    let virtualRoadmap = JSON.parse(JSON.stringify(roadmap));
+    const todayTasks = (0, daily_1.getTodayTasks)(virtualRoadmap);
+    // Complete all current tasks
+    for (const task of todayTasks) {
+        if (task.lessonId && task.actionId) {
+            virtualRoadmap = (0, roadmapEngine_1.completeWorkflowStep)(virtualRoadmap, task.lessonId, task.actionId, sessions, todayStr);
+        }
+    }
+    return (0, roadmapEngine_1.recalculateRoadmap)(virtualRoadmap, sessions, todayStr);
+}
 const DEFAULT_GOAL = {
     id: "daily",
-    targetStudyHours: daily_1.DEFAULT_DAILY_HOURS,
+    targetStudyHours: 3,
     targetLessons: 1,
     targetProblems: 2,
 };
-const RELEVANT_KEYS = new Set(["roadmap", "study-sessions", "goals", "daily-schedule"]);
+const RELEVANT_KEYS = new Set(["roadmap", "study-sessions", "goals"]);
 function getDefaultSnapshot() {
     return {
-        plan: {
-            date: (0, roadmapEngine_1.getTodayDateStr)(),
-            tasks: [],
-            estimatedTotalMinutes: 0,
-        },
         missionCards: [],
         todayTasks: [],
-        completedTaskIds: [],
-        budgetMinutes: daily_1.DEFAULT_DAILY_HOURS * 60,
-        spentBudgetMinutes: 0,
-        remainingBudgetMinutes: daily_1.DEFAULT_DAILY_HOURS * 60,
-        hasOverflowTasks: false,
+        previewTomorrow: false,
         hydrated: false,
-        lastGeneratedAt: null,
-    };
-}
-function clonePlan(plan) {
-    return {
-        ...plan,
-        tasks: plan.tasks.map((task) => ({ ...task })),
     };
 }
 function buildContext(roadmap, sessions, goal, todayStr) {
@@ -46,72 +42,26 @@ function buildContext(roadmap, sessions, goal, todayStr) {
         todayStr,
     };
 }
-function isPastMissionDate(scheduleDate, todayStr) {
-    return scheduleDate < todayStr;
-}
-function getTaskMinutesFromId(taskId) {
-    if (taskId.startsWith("review:") || taskId.startsWith("review-")) {
-        return (0, daily_1.getPlannedTaskMinutes)("review");
-    }
-    if (!taskId.startsWith("task:")) {
-        return 0;
-    }
-    const [, , , stepId] = taskId.split(":");
-    switch (stepId) {
-        case "study":
-            return (0, daily_1.getPlannedTaskMinutes)("study");
-        case "exercises":
-            return (0, daily_1.getPlannedTaskMinutes)("exercises");
-        case "problem-solving":
-            return (0, daily_1.getPlannedTaskMinutes)("problem-solving");
-        case "mini-project":
-            return (0, daily_1.getPlannedTaskMinutes)("mini-project");
-        case "review":
-            return (0, daily_1.getPlannedTaskMinutes)("review");
-        case "mock-interview":
-            return (0, daily_1.getPlannedTaskMinutes)("mock-interview");
-        default:
-            return 0;
-    }
-}
-function createSnapshot(context, schedule) {
-    const budgetMinutes = Math.max(1, context.goal.targetStudyHours * 60 || daily_1.DEFAULT_DAILY_HOURS * 60);
-    const activeTasks = (0, daily_1.getActiveStudyTasks)(context.roadmap);
-    const todayTasks = activeTasks.filter(t => schedule.taskIds.includes(t.id));
-    const completedTaskIds = schedule.taskIds.filter(id => !activeTasks.some(t => t.id === id));
-    const spentBudgetMinutes = completedTaskIds.reduce((total, taskId) => total + getTaskMinutesFromId(taskId), 0);
-    const remainingBudgetMinutes = Math.max(0, budgetMinutes - spentBudgetMinutes);
-    const plan = (0, daily_1.generateDailyPlan)(context.roadmap, remainingBudgetMinutes / 60, "Normal", [], completedTaskIds);
-    plan.date = schedule.date;
-    const missionCards = (0, daily_1.buildTodayMissionCards)(context.roadmap);
-    const hasOverflowTasks = remainingBudgetMinutes > 0 && plan.estimatedTotalMinutes >= remainingBudgetMinutes;
-    return {
-        plan,
+function createSnapshot(context, previewTomorrow = false) {
+    const roadmapToUse = previewTomorrow
+        ? simulateTomorrow(context.roadmap, context.sessions, context.todayStr)
+        : context.roadmap;
+    const todayTasks = (0, daily_1.getTodayTasks)(roadmapToUse);
+    const missionCards = (0, daily_1.buildTodayMissionCards)(roadmapToUse);
+    const snapshot = {
         missionCards,
         todayTasks,
-        completedTaskIds,
-        budgetMinutes,
-        spentBudgetMinutes,
-        remainingBudgetMinutes,
-        hasOverflowTasks,
+        previewTomorrow,
         hydrated: true,
-        lastGeneratedAt: schedule.generatedAt,
     };
+    return snapshot;
 }
 function getSnapshotKey(snapshot) {
     return JSON.stringify({
-        date: snapshot.plan.date,
-        estimatedTotalMinutes: snapshot.plan.estimatedTotalMinutes,
-        taskIds: snapshot.plan.tasks.map((task) => task.id),
-        taskDone: snapshot.plan.tasks.map((task) => task.isDone),
         todayTaskIds: snapshot.todayTasks.map((task) => task.id),
-        completedTaskIds: snapshot.completedTaskIds,
-        budgetMinutes: snapshot.budgetMinutes,
-        spentBudgetMinutes: snapshot.spentBudgetMinutes,
-        remainingBudgetMinutes: snapshot.remainingBudgetMinutes,
-        hasOverflowTasks: snapshot.hasOverflowTasks,
         missionCardIds: snapshot.missionCards.map((card) => card.track),
         missionProgress: snapshot.missionCards.map((card) => card.progress),
+        previewTomorrow: snapshot.previewTomorrow,
     });
 }
 let state = getDefaultSnapshot();
@@ -129,34 +79,17 @@ function replaceState(nextState) {
     }
 }
 async function loadContext(todayStr = (0, roadmapEngine_1.getTodayDateStr)()) {
-    const [storedRoadmap, sessions, goal, schedule] = await Promise.all([
+    const [storedRoadmap, sessions, goal] = await Promise.all([
         storage_1.storage.getRoadmap(defaultRoadmap_1.defaultRoadmap),
         storage_1.storage.getStudySessions(),
         storage_1.storage.getGoals(),
-        storage_1.storage.getDailyScheduleState(),
     ]);
-    const refreshedRoadmap = buildContext(storedRoadmap, sessions, goal ?? DEFAULT_GOAL, todayStr).roadmap;
-    const activeTasks = (0, daily_1.getActiveStudyTasks)(refreshedRoadmap);
-    if ((schedule.taskIds.length === 0 || isPastMissionDate(schedule.date, todayStr)) && activeTasks.length > 0) {
-        const nextSchedule = {
-            date: todayStr,
-            generatedAt: Date.now(),
-            taskIds: activeTasks.map(t => t.id),
-        };
-        await storage_1.storage.saveDailyScheduleState(nextSchedule, { sourceId: storage_1.DAILY_ENGINE_SOURCE_ID });
-        return {
-            context: { roadmap: refreshedRoadmap, sessions, goal: goal ?? DEFAULT_GOAL, todayStr },
-            schedule: nextSchedule,
-        };
-    }
-    return {
-        context: { roadmap: refreshedRoadmap, sessions, goal: goal ?? DEFAULT_GOAL, todayStr },
-        schedule,
-    };
+    return buildContext(storedRoadmap, sessions, goal ?? DEFAULT_GOAL, todayStr);
 }
-async function regenerate(todayStr = (0, roadmapEngine_1.getTodayDateStr)()) {
-    const { context, schedule } = await loadContext(todayStr);
-    const nextState = createSnapshot(context, schedule);
+async function regenerate(todayStr = (0, roadmapEngine_1.getTodayDateStr)(), previewTomorrow = false) {
+    const context = await loadContext(todayStr);
+    const nextState = createSnapshot(context, previewTomorrow);
+    const nextKey = getSnapshotKey(nextState);
     if (getSnapshotKey(nextState) !== lastSnapshotKey) {
         replaceState(nextState);
         return;
@@ -168,10 +101,12 @@ function startSubscriptions() {
         return;
     if (!unsubscribeStorage) {
         unsubscribeStorage = (0, appEvents_1.subscribeStorageChanged)(({ key, sourceId }) => {
-            if (sourceId === storage_1.DAILY_ENGINE_SOURCE_ID)
+            if (sourceId === storage_1.DAILY_ENGINE_SOURCE_ID) {
                 return;
-            if (!RELEVANT_KEYS.has(key))
+            }
+            if (!RELEVANT_KEYS.has(key)) {
                 return;
+            }
             void regenerate();
         });
     }
@@ -205,7 +140,7 @@ async function completeTask(task) {
         const todayStr = (0, roadmapEngine_1.getTodayDateStr)();
         const nextRoadmap = (0, roadmapEngine_1.completeWorkflowStep)(storedRoadmap, task.lessonId, task.actionId, sessions, todayStr);
         await storage_1.storage.saveRoadmap(nextRoadmap, { sourceId: storage_1.DAILY_ENGINE_SOURCE_ID });
-        await regenerate(todayStr);
+        await regenerate(todayStr, state.previewTomorrow);
     };
     const currentRun = completionQueue.then(runCompletion, runCompletion);
     completionQueue = currentRun.then(() => undefined, () => undefined);
@@ -222,31 +157,14 @@ exports.DailyEngine = {
         listeners.add(listener);
         return () => listeners.delete(listener);
     },
-    async generateTodayPlan() {
-        await hydrate();
-        return clonePlan(state.plan);
-    },
     async sync() {
         await hydrate();
         await regenerate();
     },
-    async generateNextBatch() {
+    async togglePreviewTomorrow() {
         await hydrate();
-        const [roadmap, sessions] = await Promise.all([
-            storage_1.storage.getRoadmap(defaultRoadmap_1.defaultRoadmap),
-            storage_1.storage.getStudySessions(),
-        ]);
-        const todayStr = (0, roadmapEngine_1.getTodayDateStr)();
-        const refreshedRoadmap = (0, roadmapEngine_1.recalculateRoadmap)(roadmap, sessions, todayStr);
-        const nextTasks = (0, daily_1.getActiveStudyTasks)(refreshedRoadmap);
-        const nextDate = (0, roadmapEngine_1.addDaysToDate)(todayStr, 1);
-        const nextSchedule = {
-            date: nextDate,
-            generatedAt: Date.now(),
-            taskIds: nextTasks.map(t => t.id),
-        };
-        await storage_1.storage.saveDailyScheduleState(nextSchedule, { sourceId: storage_1.DAILY_ENGINE_SOURCE_ID });
-        await regenerate(todayStr);
+        const nextPreview = !state.previewTomorrow;
+        await regenerate((0, roadmapEngine_1.getTodayDateStr)(), nextPreview);
     },
     completeTask,
     async markTaskDone(task) {

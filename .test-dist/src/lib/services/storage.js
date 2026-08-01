@@ -16,7 +16,6 @@ exports.storageKeys = {
     skills: "skills",
     interviewPrep: "interview-prep",
     lastLessonId: "last-lesson-id",
-    dailySchedule: "daily-schedule",
     pomodoroEngine: "pomodoro-engine",
     pomodoroWidgetPrefs: "pomodoro-widget-prefs",
 };
@@ -38,20 +37,6 @@ function getTodayDateStr() {
     const month = String(today.getMonth() + 1).padStart(2, "0");
     const day = String(today.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
-}
-function defaultDailyScheduleState() {
-    return {
-        date: getTodayDateStr(),
-        generatedAt: Date.now(),
-        taskIds: [],
-    };
-}
-function normalizeDailyScheduleState(state) {
-    return {
-        date: state.date,
-        generatedAt: state.generatedAt || Date.now(),
-        taskIds: Array.isArray(state.taskIds) ? state.taskIds : [],
-    };
 }
 exports.storage = {
     getStudySessions: () => dataProvider_1.dataProvider.get(exports.storageKeys.studySessions, []),
@@ -84,11 +69,6 @@ exports.storage = {
     saveInterviewPrep: (data) => dataProvider_1.dataProvider.set(exports.storageKeys.interviewPrep, data),
     getLastLessonId: () => dataProvider_1.dataProvider.get(exports.storageKeys.lastLessonId, null),
     saveLastLessonId: (id) => dataProvider_1.dataProvider.set(exports.storageKeys.lastLessonId, id),
-    getDailyScheduleState: () => dataProvider_1.dataProvider.get(exports.storageKeys.dailySchedule, defaultDailyScheduleState()),
-    saveDailyScheduleState: (state, options) => {
-        return dataProvider_1.dataProvider.set(exports.storageKeys.dailySchedule, normalizeDailyScheduleState(state), options);
-    },
-    clearDailyScheduleState: (options) => dataProvider_1.dataProvider.remove(exports.storageKeys.dailySchedule, options),
     getPomodoroEngine: (fallback) => dataProvider_1.dataProvider.get(exports.storageKeys.pomodoroEngine, fallback),
     savePomodoroEngine: (state) => dataProvider_1.dataProvider.set(exports.storageKeys.pomodoroEngine, state),
     clearPomodoroEngine: () => dataProvider_1.dataProvider.remove(exports.storageKeys.pomodoroEngine),
