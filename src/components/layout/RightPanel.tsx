@@ -169,7 +169,7 @@ export function RightPanel({ isOpen }: RightPanelProps) {
       </div>
 
       {/* Current Lesson */}
-      <div className="mt-4 rounded-lg border border-border bg-surface p-4" dir="auto">
+      {/* <div className="mt-4 rounded-lg border border-border bg-surface p-4" dir="auto">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-tertiary mb-2">What should I do next?</p>
         {insight.currentLesson ? (
           <>
@@ -212,7 +212,7 @@ export function RightPanel({ isOpen }: RightPanelProps) {
         ) : (
           <p className="text-[12px] text-ink-tertiary">لا يوجد درس قيد المذاكرة.</p>
         )}
-      </div>
+      </div> */}
 
       {/* Suggested Problem */}
       {insight.suggestedProblem && (

@@ -23,7 +23,7 @@ export function AppShell({
   headerAction,
   children,
 }: AppShellProps) {
-  const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
+  const [isRightPanelOpen, setIsRightPanelOpen] = useState(false);
 
   return (
     <div className="flex h-dvh bg-canvas">

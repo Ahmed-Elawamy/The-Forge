@@ -71,8 +71,8 @@ export default function DashboardPage() {
   };
 
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "صباح الخير" : hour < 18 ? "مساء الخير" : "مساء الخير";
-  const title = `${greeting}، أحمد`;
+  const greeting = "أجمع عقلاء كل أمة على أن الكمالات كلها لاتنال إلا بحظ من المشقة";
+  const title = `${greeting}`;
   const subtitle = new Date().toLocaleDateString('ar-EG', { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
@@ -80,7 +80,7 @@ export default function DashboardPage() {
       title={title}
       subtitle={subtitle}
       currentStreak={data.currentStreak}
-    >
+    > 
       <div className="flex flex-col gap-8">
         <QuickResume
           stage={data.currentStage}

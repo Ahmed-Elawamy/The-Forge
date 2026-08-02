@@ -51,7 +51,7 @@ export function QuickResume({ stage, module, lesson, mentorInsights }: QuickResu
             </div>
           </div>
 
-          {(mentorInsights?.whyToday || mentorInsights?.why) && (
+          {/* {(mentorInsights?.whyToday || mentorInsights?.why) && (
             <div className="mt-2 flex items-start gap-2 max-w-2xl rounded-lg bg-surface/50 p-3 border border-border-subtle/50" dir="auto">
               <div className="h-1.5 w-1.5 mt-2 rounded-full bg-brand shrink-0" />
               <p className="text-sm leading-relaxed text-ink-secondary">
@@ -59,7 +59,7 @@ export function QuickResume({ stage, module, lesson, mentorInsights }: QuickResu
                 {mentorInsights.whyToday || mentorInsights.why}
               </p>
             </div>
-          )}
+          )} */}
         </div>
 
         <div className="shrink-0 pt-4 md:pt-0">
