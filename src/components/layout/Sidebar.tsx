@@ -68,18 +68,6 @@ export function Sidebar({ currentStreak }: SidebarProps) {
           </div>
         ))}
       </nav>
-
-      <div className="border-t border-border p-3">
-        <div className="flex items-center gap-2.5 rounded-md bg-surface px-2.5 py-2">
-          <Flame className="h-4 w-4 text-warning" strokeWidth={2} />
-          <div className="flex flex-col leading-tight">
-            <span className="tabular-mono text-[13px] font-semibold text-ink-primary">
-              {currentStreak}d Study streak
-            </span>
-            <span className="text-[11px] text-ink-tertiary">حافظ عليه اليوم</span>
-          </div>
-        </div>
-      </div>
     </aside>
   );
 }

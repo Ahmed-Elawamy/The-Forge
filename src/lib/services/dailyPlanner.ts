@@ -82,11 +82,12 @@ function buildAssignmentsFromPlan(roadmap: Stage[], previousPlan?: DailyPlan | n
       return null;
     }
 
-    return {
+    const result: DailyAssignment = {
       track,
       lessonId: selected.lesson.id,
       completed: false,
-    } satisfies DailyAssignment;
+    };
+    return result;
   }).filter((assignment): assignment is DailyAssignment => Boolean(assignment));
 }
 

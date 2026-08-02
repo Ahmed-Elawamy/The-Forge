@@ -8,7 +8,6 @@ const strict_1 = __importDefault(require("node:assert/strict"));
 const node_test_1 = require("node:test");
 const defaultRoadmap_1 = require("@/features/roadmap/data/defaultRoadmap");
 const roadmapEngine_1 = require("@/features/roadmap/utils/roadmapEngine");
-const daily_1 = require("@/lib/services/daily");
 const dailyEngine_1 = require("@/lib/services/dailyEngine");
 const storage_1 = require("@/lib/services/storage");
 function cloneRoadmap() {
@@ -16,27 +15,6 @@ function cloneRoadmap() {
 }
 function cloneValue(value) {
     return JSON.parse(JSON.stringify(value));
-}
-function buildFrontendLessonRoadmap(statuses) {
-    const roadmap = cloneRoadmap();
-    const stage = roadmap.find((item) => item.id === "frontend.javascript-core");
-    if (!stage)
-        throw new Error("Missing frontend.javascript-core stage");
-    const module = stage.modules.find((item) => item.id === "frontend.javascript-core.objects");
-    if (!module)
-        throw new Error("Missing frontend.javascript-core.objects module");
-    const templateLesson = module.lessons[0];
-    if (!templateLesson)
-        throw new Error("Missing frontend.javascript-core.objects.lesson lesson");
-    module.lessons = statuses.map((status, index) => {
-        const lesson = cloneValue(templateLesson);
-        lesson.id = `frontend.javascript-core.objects-${index}.lesson`;
-        lesson.title = `Mastering Objects ${index + 1}`;
-        lesson.status = status;
-        lesson.completionPercentage = status === "completed" ? 100 : 0;
-        return lesson;
-    });
-    return roadmap;
 }
 function createEventTarget() {
     const listeners = new Map();
@@ -91,6 +69,43 @@ async function flush() {
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
 }
+function getLessonById(roadmap, lessonId) {
+    for (const stage of roadmap) {
+        for (const module of stage.modules) {
+            for (const lesson of module.lessons) {
+                if (lesson.id === lessonId) {
+                    return lesson;
+                }
+            }
+        }
+    }
+    return null;
+}
+function getTrackLessonIds(roadmap, track) {
+    return roadmap
+        .filter((stage) => stage.track === track)
+        .flatMap((stage) => stage.modules.flatMap((module) => module.lessons.map((lesson) => lesson.id)));
+}
+function taskLessonIds(tasks) {
+    return tasks.reduce((acc, task) => {
+        acc[task.track] = task.lessonId ?? "";
+        return acc;
+    }, {
+        frontend: "",
+        algorithms: "",
+        "data-structures": "",
+        "problem-solving": "",
+    });
+}
+function buildRoadmapWithCompletedFrontendLesson(lessonIdToComplete) {
+    const roadmap = cloneRoadmap();
+    const lesson = getLessonById(roadmap, lessonIdToComplete);
+    if (!lesson)
+        throw new Error("Missing lesson to complete");
+    lesson.status = "completed";
+    lesson.completionPercentage = 100;
+    return roadmap;
+}
 (0, node_test_1.beforeEach)(async () => {
     originalWindow = globalThis.window;
     originalDocument = globalThis.document;
@@ -107,106 +122,120 @@ async function flush() {
     globalThis.document = originalDocument;
     globalThis.CustomEvent = originalCustomEvent;
 });
-(0, node_test_1.test)("Today task selector picks the next incomplete lesson", async () => {
-    const cases = [
-        {
-            name: "Case 1",
-            roadmap: buildFrontendLessonRoadmap(["not-started", "locked"]),
-            expectedLessonId: "frontend.javascript-core.objects-0.lesson",
-        },
-        {
-            name: "Case 2",
-            roadmap: buildFrontendLessonRoadmap(["completed", "not-started"]),
-            expectedLessonId: "frontend.javascript-core.objects-1.lesson",
-        },
-        {
-            name: "Case 3",
-            roadmap: buildFrontendLessonRoadmap(["completed", "completed", "not-started"]),
-            expectedLessonId: "frontend.javascript-core.objects-2.lesson",
-        },
-        {
-            name: "Case 4",
-            roadmap: buildFrontendLessonRoadmap(["completed", "completed"]),
-            expectedLessonId: null,
-        },
-    ];
-    for (const testCase of cases) {
-        await storage_1.storage.saveRoadmap(testCase.roadmap);
-        const tasks = (0, daily_1.getTodayTasks)(testCase.roadmap);
-        const frontendTask = tasks.find((task) => task.track === "frontend");
-        if (testCase.expectedLessonId === null) {
-            strict_1.default.equal(frontendTask, undefined, `${testCase.name} should not generate a frontend task`);
-        }
-        else {
-            strict_1.default.ok(frontendTask, `${testCase.name} should generate a frontend task`);
-            strict_1.default.equal(frontendTask?.lessonId, testCase.expectedLessonId, `${testCase.name} should pick the next actionable lesson`);
-        }
-    }
-});
-(0, node_test_1.test)("completeTask marks the daily assignment complete without mutating roadmap", async () => {
+(0, node_test_1.test)("Day 1 and Day 2 produce different assignments", async () => {
     await dailyEngine_1.DailyEngine.hydrate();
-    const before = dailyEngine_1.DailyEngine.getSnapshot().todayTasks;
-    strict_1.default.ok(before.length > 0);
-    const task = before.find((item) => item.track === "frontend");
-    if (!task)
-        throw new Error("Missing frontend task");
-    await dailyEngine_1.DailyEngine.completeTask(task);
-    await flush();
-    const after = dailyEngine_1.DailyEngine.getSnapshot().todayTasks;
-    const completedTask = after.find((item) => item.id === task.id);
-    strict_1.default.ok(completedTask, "The same daily assignment should remain visible");
-    strict_1.default.equal(completedTask?.isDone, true, "The task should become checked");
-    const storedPlan = await storage_1.storage.getTodayPlan();
-    strict_1.default.equal(storedPlan.completedTaskIds.includes(task.id), true, "The daily plan should persist completion");
-    const roadmap = await storage_1.storage.getRoadmap(defaultRoadmap_1.defaultRoadmap);
-    const stage = roadmap.find((item) => item.id === "frontend.javascript-core");
-    const lesson = stage?.modules[0]?.lessons[0];
-    strict_1.default.ok(lesson, "Lesson should still exist in roadmap");
-    strict_1.default.equal(lesson?.status, "not-started", "Today completion must not mutate roadmap progress");
-});
-(0, node_test_1.test)("completeTask stays idempotent for an already completed assignment", async () => {
-    await dailyEngine_1.DailyEngine.hydrate();
-    const task = dailyEngine_1.DailyEngine.getSnapshot().todayTasks.find((item) => item.track === "frontend");
-    if (!task)
-        throw new Error("Missing frontend task");
-    await dailyEngine_1.DailyEngine.completeTask(task);
-    await dailyEngine_1.DailyEngine.completeTask(task);
-    await flush();
-    const snapshot = dailyEngine_1.DailyEngine.getSnapshot();
-    const completedTask = snapshot.todayTasks.find((item) => item.id === task.id);
-    strict_1.default.equal(completedTask?.isDone, true);
-    const storedPlan = await storage_1.storage.getTodayPlan();
-    strict_1.default.equal(storedPlan.completedTaskIds.filter((id) => id === task.id).length, 1, "Completion should not duplicate task ids");
-});
-(0, node_test_1.test)("continueToTomorrow advances planningDate by one day only after all tasks are complete", async () => {
-    await dailyEngine_1.DailyEngine.hydrate();
-    const initialSnapshot = dailyEngine_1.DailyEngine.getSnapshot();
-    const initialDate = initialSnapshot.planningDate;
-    for (const task of initialSnapshot.todayTasks) {
+    const day1 = dailyEngine_1.DailyEngine.getSnapshot();
+    const day1Ids = taskLessonIds(day1.todayTasks);
+    for (const task of day1.todayTasks) {
         await dailyEngine_1.DailyEngine.completeTask(task);
     }
     await flush();
     await dailyEngine_1.DailyEngine.continueToTomorrow();
     await flush();
-    const nextSnapshot = dailyEngine_1.DailyEngine.getSnapshot();
-    strict_1.default.equal(nextSnapshot.planningDate, (0, roadmapEngine_1.addDaysToDate)(initialDate, 1));
-    strict_1.default.ok(nextSnapshot.todayTasks.every((task) => task.isDone === false), "Tomorrow should start with fresh assignments");
-    const storedPlan = await storage_1.storage.getTodayPlan();
-    strict_1.default.equal(storedPlan.planningDate, (0, roadmapEngine_1.addDaysToDate)(initialDate, 1));
-    strict_1.default.deepEqual(storedPlan.completedTaskIds, []);
+    const day2 = dailyEngine_1.DailyEngine.getSnapshot();
+    const day2Ids = taskLessonIds(day2.todayTasks);
+    strict_1.default.notDeepEqual(day2Ids, day1Ids);
+    strict_1.default.notEqual(day2Ids.frontend, day1Ids.frontend);
+    strict_1.default.notEqual(day2Ids.algorithms, day1Ids.algorithms);
+    strict_1.default.notEqual(day2Ids["data-structures"], day1Ids["data-structures"]);
+    strict_1.default.notEqual(day2Ids["problem-solving"], day1Ids["problem-solving"]);
 });
-(0, node_test_1.test)("refresh preserves completion state and planning date", async () => {
+(0, node_test_1.test)("The same planningDate preserves the same assignments", async () => {
+    await dailyEngine_1.DailyEngine.hydrate();
+    const firstSnapshot = dailyEngine_1.DailyEngine.getSnapshot();
+    await dailyEngine_1.DailyEngine.reset();
+    await dailyEngine_1.DailyEngine.hydrate();
+    await flush();
+    const secondSnapshot = dailyEngine_1.DailyEngine.getSnapshot();
+    strict_1.default.equal(secondSnapshot.planningDate, firstSnapshot.planningDate);
+    strict_1.default.deepEqual(taskLessonIds(secondSnapshot.todayTasks), taskLessonIds(firstSnapshot.todayTasks));
+    strict_1.default.deepEqual(secondSnapshot.todayTasks.map((task) => ({ id: task.id, lessonId: task.lessonId, isDone: task.isDone })), firstSnapshot.todayTasks.map((task) => ({ id: task.id, lessonId: task.lessonId, isDone: task.isDone })));
+});
+(0, node_test_1.test)("Completing a daily assignment does not mutate roadmap workflow state", async () => {
     await dailyEngine_1.DailyEngine.hydrate();
     const task = dailyEngine_1.DailyEngine.getSnapshot().todayTasks.find((item) => item.track === "frontend");
     if (!task)
         throw new Error("Missing frontend task");
+    const beforeRoadmap = await storage_1.storage.getRoadmap(defaultRoadmap_1.defaultRoadmap);
+    const beforeLesson = getLessonById(beforeRoadmap, task.lessonId ?? "");
+    if (!beforeLesson)
+        throw new Error("Missing lesson before completion");
     await dailyEngine_1.DailyEngine.completeTask(task);
     await flush();
-    const planBeforeRefresh = await storage_1.storage.getTodayPlan();
+    const afterRoadmap = await storage_1.storage.getRoadmap(defaultRoadmap_1.defaultRoadmap);
+    const afterLesson = getLessonById(afterRoadmap, task.lessonId ?? "");
+    if (!afterLesson)
+        throw new Error("Missing lesson after completion");
+    strict_1.default.deepEqual(afterLesson.workflow, beforeLesson.workflow);
+    strict_1.default.equal(afterLesson.status, beforeLesson.status);
+});
+(0, node_test_1.test)("Continue is blocked until all four assignments are complete", async () => {
+    await dailyEngine_1.DailyEngine.hydrate();
+    const before = dailyEngine_1.DailyEngine.getSnapshot();
+    await dailyEngine_1.DailyEngine.continueToTomorrow();
+    await flush();
+    const after = dailyEngine_1.DailyEngine.getSnapshot();
+    strict_1.default.equal(after.planningDate, before.planningDate);
+    strict_1.default.deepEqual(taskLessonIds(after.todayTasks), taskLessonIds(before.todayTasks));
+});
+(0, node_test_1.test)("Continue advances exactly one day", async () => {
+    await dailyEngine_1.DailyEngine.hydrate();
+    const before = dailyEngine_1.DailyEngine.getSnapshot();
+    for (const task of before.todayTasks) {
+        await dailyEngine_1.DailyEngine.completeTask(task);
+    }
+    await flush();
+    await dailyEngine_1.DailyEngine.continueToTomorrow();
+    await flush();
+    const after = dailyEngine_1.DailyEngine.getSnapshot();
+    strict_1.default.equal(after.planningDate, (0, roadmapEngine_1.addDaysToDate)(before.planningDate, 1));
+});
+(0, node_test_1.test)("Two concurrent Continue calls cannot skip a day", async () => {
+    await dailyEngine_1.DailyEngine.hydrate();
+    const before = dailyEngine_1.DailyEngine.getSnapshot();
+    for (const task of before.todayTasks) {
+        await dailyEngine_1.DailyEngine.completeTask(task);
+    }
+    await flush();
+    await Promise.all([dailyEngine_1.DailyEngine.continueToTomorrow(), dailyEngine_1.DailyEngine.continueToTomorrow()]);
+    await flush();
+    const after = dailyEngine_1.DailyEngine.getSnapshot();
+    strict_1.default.equal(after.planningDate, (0, roadmapEngine_1.addDaysToDate)(before.planningDate, 1));
+});
+(0, node_test_1.test)("Refresh preserves the new day's assignments", async () => {
+    await dailyEngine_1.DailyEngine.hydrate();
+    const before = dailyEngine_1.DailyEngine.getSnapshot();
+    for (const task of before.todayTasks) {
+        await dailyEngine_1.DailyEngine.completeTask(task);
+    }
+    await flush();
+    await dailyEngine_1.DailyEngine.continueToTomorrow();
+    await flush();
+    const day2 = dailyEngine_1.DailyEngine.getSnapshot();
+    const day2Tasks = taskLessonIds(day2.todayTasks);
     await dailyEngine_1.DailyEngine.reset();
     await dailyEngine_1.DailyEngine.hydrate();
     await flush();
-    const snapshot = dailyEngine_1.DailyEngine.getSnapshot();
-    strict_1.default.equal(snapshot.planningDate, planBeforeRefresh.planningDate);
-    strict_1.default.equal(snapshot.todayTasks.find((item) => item.id === task.id)?.isDone, true);
+    const refreshed = dailyEngine_1.DailyEngine.getSnapshot();
+    strict_1.default.equal(refreshed.planningDate, day2.planningDate);
+    strict_1.default.deepEqual(taskLessonIds(refreshed.todayTasks), day2Tasks);
+});
+(0, node_test_1.test)("Roadmap completion from Learning is respected by future planning", async () => {
+    const roadmap = cloneRoadmap();
+    const frontendSequence = getTrackLessonIds(roadmap, "frontend");
+    const completedLessonId = frontendSequence[1];
+    if (!completedLessonId)
+        throw new Error("Missing second frontend lesson");
+    const completedRoadmap = buildRoadmapWithCompletedFrontendLesson(completedLessonId);
+    await storage_1.storage.saveRoadmap(completedRoadmap);
+    await dailyEngine_1.DailyEngine.hydrate();
+    const before = dailyEngine_1.DailyEngine.getSnapshot();
+    for (const task of before.todayTasks) {
+        await dailyEngine_1.DailyEngine.completeTask(task);
+    }
+    await flush();
+    await dailyEngine_1.DailyEngine.continueToTomorrow();
+    await flush();
+    const after = dailyEngine_1.DailyEngine.getSnapshot();
+    strict_1.default.notEqual(after.todayTasks.find((task) => task.track === "frontend")?.lessonId, completedLessonId);
 });

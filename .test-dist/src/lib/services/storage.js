@@ -63,7 +63,8 @@ exports.storage = {
     },
     getTodayPlan: () => dataProvider_1.dataProvider.get(exports.storageKeys.todayPlan, {
         planningDate: getTodayDateStr(),
-        completedTaskIds: [],
+        assignments: [],
+        version: 1,
     }),
     saveTodayPlan: (plan, options) => dataProvider_1.dataProvider.set(exports.storageKeys.todayPlan, plan, options),
     resetTodayPlan: async () => dataProvider_1.dataProvider.remove(exports.storageKeys.todayPlan),
