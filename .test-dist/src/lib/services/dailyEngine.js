@@ -27,12 +27,12 @@ function hasAssignments(plan) {
         && typeof plan === "object"
         && Array.isArray(plan.assignments);
 }
-function findLessonInRoadmap(roadmap, lessonId) {
+function findLessonInfoInRoadmap(roadmap, lessonId) {
     for (const stage of roadmap) {
         for (const module of stage.modules) {
             for (const lesson of module.lessons) {
                 if (lesson.id === lessonId) {
-                    return lesson;
+                    return { lesson, stageTitle: stage.title };
                 }
             }
         }
@@ -41,14 +41,16 @@ function findLessonInRoadmap(roadmap, lessonId) {
 }
 function buildTodayTasks(plan, roadmap) {
     return plan.assignments.map((assignment) => {
-        const lesson = findLessonInRoadmap(roadmap, assignment.lessonId);
-        const title = lesson?.title ?? assignment.lessonId;
+        const info = findLessonInfoInRoadmap(roadmap, assignment.lessonId);
+        const title = info?.lesson.title ?? assignment.lessonId;
+        const stageTitle = info?.stageTitle ?? "Unknown Stage";
         return {
             id: `daily:${assignment.track}:${assignment.lessonId}`,
             title,
             category: "study",
             isDone: assignment.completed,
             track: assignment.track,
+            stageTitle,
             lessonId: assignment.lessonId,
         };
     });

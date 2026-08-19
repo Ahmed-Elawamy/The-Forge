@@ -7,7 +7,7 @@ import { defaultRoadmap } from "@/features/roadmap/data/defaultRoadmap";
 import { addDaysToDate } from "@/features/roadmap/utils/roadmapEngine";
 import { DailyEngine } from "@/lib/services/dailyEngine";
 import { storage } from "@/lib/services/storage";
-import type { DailyTask, Lesson, LessonStatus, Stage } from "@/types/shared";
+import type { DailyTask, Lesson, LessonStatus, Stage, SuperTrack } from "@/types/shared";
 
 type Listener = (event: Event) => void;
 
@@ -102,23 +102,37 @@ function getTrackLessonIds(roadmap: Stage[], track: DailyTask["track"]) {
 }
 
 function taskLessonIds(tasks: DailyTask[]) {
-  return tasks.reduce<Record<DailyTask["track"], string>>((acc, task) => {
+  return tasks.reduce<Record<SuperTrack, string>>((acc, task) => {
     acc[task.track] = task.lessonId ?? "";
     return acc;
   }, {
     frontend: "",
-    algorithms: "",
-    "data-structures": "",
+    foundation: "",
     "problem-solving": "",
   });
 }
 
 function buildRoadmapWithCompletedFrontendLesson(lessonIdToComplete: string) {
   const roadmap = cloneRoadmap();
-  const lesson = getLessonById(roadmap, lessonIdToComplete);
-  if (!lesson) throw new Error("Missing lesson to complete");
-  lesson.status = "completed";
-  lesson.completionPercentage = 100;
+
+  // Also mark all preceding lessons as completed so recalculateRoadmap
+  // doesn't re-lock this lesson due to unmet prerequisites.
+  const frontendSequence = getTrackLessonIds(roadmap, "frontend");
+  const targetIndex = frontendSequence.indexOf(lessonIdToComplete);
+
+  for (let i = 0; i <= targetIndex; i++) {
+    const id = frontendSequence[i];
+    if (!id) continue;
+    const lesson = getLessonById(roadmap, id);
+    if (!lesson) continue;
+    lesson.status = "completed";
+    lesson.completionPercentage = 100;
+    lesson.workflow?.forEach((step) => {
+      step.status = "completed";
+      step.completionPercentage = 100;
+    });
+  }
+
   return roadmap;
 }
 
@@ -158,8 +172,7 @@ test("Day 1 and Day 2 produce different assignments", async () => {
 
   assert.notDeepEqual(day2Ids, day1Ids);
   assert.notEqual(day2Ids.frontend, day1Ids.frontend);
-  assert.notEqual(day2Ids.algorithms, day1Ids.algorithms);
-  assert.notEqual(day2Ids["data-structures"], day1Ids["data-structures"]);
+  assert.notEqual(day2Ids.foundation, day1Ids.foundation);
   assert.notEqual(day2Ids["problem-solving"], day1Ids["problem-solving"]);
 });
 

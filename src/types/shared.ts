@@ -157,19 +157,22 @@ export interface PomodoroWidgetPreferences {
   isCompact: boolean;
 }
 
+export type SuperTrack = "frontend" | "foundation" | "problem-solving";
+
 export interface DailyTask {
   id: string;
   title: string;
   category: "study" | "practice" | "project" | "review";
   estimatedMinutes?: number; // Optional - for display only, not scheduling
   isDone: boolean;
-  track: "frontend" | "algorithms" | "data-structures" | "problem-solving";
+  track: SuperTrack;
+  stageTitle: string;
   lessonId?: string;
   actionId?: WorkflowStepType;
 }
 
 export interface DailyAssignment {
-  track: DailyTask["track"];
+  track: SuperTrack;
   lessonId: string;
   completed: boolean;
 }

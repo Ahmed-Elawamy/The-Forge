@@ -22,7 +22,35 @@ import type {
   LessonStatus,
   WorkflowStep,
   WorkflowStepType,
+  SuperTrack,
 } from "@/types/shared";
+
+// ─── SuperTrack Sequences ──────────────────────────────────────────────────────
+
+export const FOUNDATION_SEQUENCE = [
+  ...curriculumBlueprint.stages.filter(s => s.track === "data-structures").map(s => s.id),
+  ...curriculumBlueprint.stages.filter(s => s.track === "algorithms").map(s => s.id),
+  ...curriculumBlueprint.stages.filter(s => s.track === "databases").map(s => s.id),
+  "frontend.computer-systems",
+  "frontend.networking",
+  "frontend.operating-systems",
+  ...curriculumBlueprint.stages.filter(s => s.track === "software-engineering").map(s => s.id),
+  "frontend.system-design"
+];
+
+export const FRONTEND_SEQUENCE = curriculumBlueprint.stages
+  .filter(s => s.track === "frontend" && s.id !== "frontend.system-design")
+  .map(s => s.id);
+
+export const PS_SEQUENCE = curriculumBlueprint.stages
+  .filter(s => s.track === "problem-solving")
+  .map(s => s.id);
+
+export function getSuperTrack(stageId: string): SuperTrack {
+  if (FOUNDATION_SEQUENCE.includes(stageId)) return "foundation";
+  if (PS_SEQUENCE.includes(stageId)) return "problem-solving";
+  return "frontend";
+}
 
 // ─── Estimated Hours ──────────────────────────────────────────────────────────
 
@@ -73,39 +101,25 @@ function buildWorkflow(track: string, isFirstStep: boolean): WorkflowStep[] {
   ];
 }
 
-// ─── Track state tracker ──────────────────────────────────────────────────────
-// All three tracks start simultaneously. The first stage of each track is
-// not-started, and every subsequent stage within the same track is locked
-// until the previous one is completed.
-
-const FIRST_STAGE_PER_TRACK: Record<string, boolean> = {};
-
-function isFirstStageForTrack(track: string): boolean {
-  if (!FIRST_STAGE_PER_TRACK[track]) {
-    FIRST_STAGE_PER_TRACK[track] = true;
-    return true;
-  }
-  return false;
-}
-
 // ─── Builder ──────────────────────────────────────────────────────────────────
 
 export function buildRoadmap(): Stage[] {
-  // Reset tracker for deterministic multi-call safety
-  for (const key in FIRST_STAGE_PER_TRACK) {
-    delete FIRST_STAGE_PER_TRACK[key];
-  }
-
-  // Track the last stage ID per track for prerequisite chaining
-  const lastStageIdPerTrack: Record<string, string> = {};
-  // Track the last lesson ID per stage for prerequisite chaining
   const stages: Stage[] = [];
 
   for (const currStage of curriculumBlueprint.stages) {
     const track = currStage.track;
-    const isFirstStage = isFirstStageForTrack(track);
+    const superTrack = getSuperTrack(currStage.id);
+    
+    let sequence: string[] = [];
+    if (superTrack === "foundation") sequence = FOUNDATION_SEQUENCE;
+    else if (superTrack === "frontend") sequence = FRONTEND_SEQUENCE;
+    else if (superTrack === "problem-solving") sequence = PS_SEQUENCE;
+
+    const seqIndex = sequence.indexOf(currStage.id);
+    const isFirstStage = seqIndex === 0;
+    const stagePrerequisites = seqIndex > 0 ? [sequence[seqIndex - 1]] : [];
+
     const stageStatus: LessonStatus = isFirstStage ? "not-started" : "locked";
-    const stagePrerequisites = lastStageIdPerTrack[track] ? [lastStageIdPerTrack[track]] : [];
 
     let lastLessonIdInStage: string | undefined;
     const modules: Module[] = [];
@@ -177,22 +191,19 @@ export function buildRoadmap(): Stage[] {
       id: currStage.id,
       title: currStage.title,
       description: `${currStage.title} — ${track} track`,
-      track,
+      track, // Keep original track as requested
       parentId: null,
-      order: stages.filter(s => s.track === track).length + 1,
+      order: seqIndex + 1, // Order mapped sequentially for the SuperTrack
       status: stageStatus,
       estimatedHours: totalHours,
       actualHours: 0,
       completionPercentage: 0,
       prerequisites: stagePrerequisites,
       modules,
-      // Attach version via type assertion — Stage in shared.ts doesn't have version yet
-      // but we spread it so future consumers can read it.
       ...({ version: CURRICULUM_VERSION } as object),
     } as Stage;
 
     stages.push(stage);
-    lastStageIdPerTrack[track] = currStage.id;
   }
 
   return stages;

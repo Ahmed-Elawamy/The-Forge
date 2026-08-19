@@ -1,14 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getCurrentFrontendLesson = getCurrentFrontendLesson;
-exports.getCurrentAlgorithmsLesson = getCurrentAlgorithmsLesson;
-exports.getCurrentDataStructuresLesson = getCurrentDataStructuresLesson;
+exports.getCurrentFoundationLesson = getCurrentFoundationLesson;
 exports.getCurrentProblemSolvingLesson = getCurrentProblemSolvingLesson;
 exports.getTodayTasks = getTodayTasks;
 exports.getActiveStudyTasks = getActiveStudyTasks;
 exports.buildTodayMissionTasks = buildTodayMissionTasks;
 exports.buildTodayMissionCards = buildTodayMissionCards;
-const roadmapEngine_1 = require("@/features/roadmap/utils/roadmapEngine");
+const roadmapBuilder_1 = require("@/features/roadmap/data/roadmapBuilder");
 function getStepCategory(stepId) {
     if (stepId === "study")
         return "study";
@@ -21,11 +20,10 @@ function getStepCategory(stepId) {
 function cleanLessonTitle(title) {
     return title.replace(/\s*\(Target:\s*\d+\s+problems\)\s*$/, "");
 }
-const TRACK_ORDER = ["frontend", "algorithms", "data-structures", "problem-solving"];
+const TRACK_ORDER = ["frontend", "foundation", "problem-solving"];
 const TRACK_LABELS = {
     frontend: "Frontend Engineering",
-    algorithms: "Algorithms",
-    "data-structures": "Data Structures",
+    foundation: "Foundation / CS",
     "problem-solving": "Problem Solving",
 };
 function findActiveWorkflowStep(lesson) {
@@ -35,7 +33,7 @@ function findActiveWorkflowStep(lesson) {
     return lesson.workflow.find((step) => step.status === "not-started") ?? null;
 }
 function getCurrentLessonForTrack(roadmap, track) {
-    const stages = roadmap.filter((stage) => stage.track === track);
+    const stages = roadmap.filter((stage) => (0, roadmapBuilder_1.getSuperTrack)(stage.id) === track);
     for (const stage of stages) {
         for (const module of stage.modules) {
             for (const lesson of module.lessons) {
@@ -50,11 +48,8 @@ function getCurrentLessonForTrack(roadmap, track) {
 function getCurrentFrontendLesson(roadmap) {
     return getCurrentLessonForTrack(roadmap, "frontend");
 }
-function getCurrentAlgorithmsLesson(roadmap) {
-    return getCurrentLessonForTrack(roadmap, "algorithms");
-}
-function getCurrentDataStructuresLesson(roadmap) {
-    return getCurrentLessonForTrack(roadmap, "data-structures");
+function getCurrentFoundationLesson(roadmap) {
+    return getCurrentLessonForTrack(roadmap, "foundation");
 }
 function getCurrentProblemSolvingLesson(roadmap) {
     return getCurrentLessonForTrack(roadmap, "problem-solving");
@@ -68,18 +63,19 @@ function getTodayTasks(roadmap) {
     const tasks = [];
     const lessons = [
         getCurrentFrontendLesson(roadmap),
-        getCurrentAlgorithmsLesson(roadmap),
-        getCurrentDataStructuresLesson(roadmap),
+        getCurrentFoundationLesson(roadmap),
         getCurrentProblemSolvingLesson(roadmap),
     ].filter((lesson) => Boolean(lesson));
     for (const item of lessons) {
         const activeStep = findActiveWorkflowStep(item.lesson);
+        const superTrack = (0, roadmapBuilder_1.getSuperTrack)(item.stage.id);
         const task = {
-            id: `task:${item.stage.track}:${item.lesson.id}`,
+            id: `task:${superTrack}:${item.lesson.id}`,
             title: cleanLessonTitle(item.lesson.title),
             category: activeStep ? getStepCategory(activeStep.id) : "study",
             isDone: false,
-            track: item.stage.track,
+            track: superTrack,
+            stageTitle: item.stage.title,
             lessonId: item.lesson.id,
             actionId: activeStep?.id,
         };
@@ -94,23 +90,25 @@ function getActiveStudyTasks(roadmap) {
 function buildTodayMissionTasks(roadmap) {
     return getTodayTasks(roadmap);
 }
-function getTrackProgress(progress, track) {
-    switch (track) {
-        case "frontend":
-            return progress.frontendProgress;
-        case "algorithms":
-            return progress.algorithmsProgress;
-        case "data-structures":
-            return progress.dataStructuresProgress;
-        case "problem-solving":
-            return progress.problemSolvingProgress;
+function getSuperTrackProgress(roadmap, track) {
+    const trackStages = roadmap.filter((s) => (0, roadmapBuilder_1.getSuperTrack)(s.id) === track);
+    const trackLessons = trackStages.flatMap((s) => s.modules.flatMap((m) => m.lessons));
+    const totalLessons = trackLessons.length;
+    const completedLessons = trackLessons.filter((l) => l.status === "completed").length;
+    const trackTotalHours = trackStages.reduce((sum, s) => sum + s.estimatedHours, 0);
+    let overallCompletion = 0;
+    if (trackTotalHours > 0) {
+        overallCompletion = Math.round(trackStages.reduce((sum, s) => sum + s.completionPercentage * s.estimatedHours, 0) / trackTotalHours);
     }
+    else {
+        overallCompletion = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+    }
+    return { overallCompletion, completedLessons, totalLessons };
 }
 function buildTodayMissionCards(roadmap) {
-    const progress = (0, roadmapEngine_1.getRoadmapProgress)(roadmap);
     const cards = TRACK_ORDER.map((track) => {
         const current = getCurrentLessonForTrack(roadmap, track);
-        const trackProgress = getTrackProgress(progress, track);
+        const trackProgress = getSuperTrackProgress(roadmap, track);
         const activeStep = current ? findActiveWorkflowStep(current.lesson) : null;
         const currentTopic = current
             ? activeStep

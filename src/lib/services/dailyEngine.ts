@@ -44,12 +44,12 @@ function hasAssignments(plan: unknown): plan is DailyPlan {
     && Array.isArray((plan as { assignments?: unknown }).assignments);
 }
 
-function findLessonInRoadmap(roadmap: Stage[], lessonId: string): Lesson | null {
+function findLessonInfoInRoadmap(roadmap: Stage[], lessonId: string): { lesson: Lesson; stageTitle: string } | null {
   for (const stage of roadmap) {
     for (const module of stage.modules) {
       for (const lesson of module.lessons) {
         if (lesson.id === lessonId) {
-          return lesson;
+          return { lesson, stageTitle: stage.title };
         }
       }
     }
@@ -60,8 +60,9 @@ function findLessonInRoadmap(roadmap: Stage[], lessonId: string): Lesson | null 
 
 function buildTodayTasks(plan: DailyPlan, roadmap: Stage[]): DailyTask[] {
   return plan.assignments.map((assignment) => {
-    const lesson = findLessonInRoadmap(roadmap, assignment.lessonId);
-    const title = lesson?.title ?? assignment.lessonId;
+    const info = findLessonInfoInRoadmap(roadmap, assignment.lessonId);
+    const title = info?.lesson.title ?? assignment.lessonId;
+    const stageTitle = info?.stageTitle ?? "Unknown Stage";
 
     return {
       id: `daily:${assignment.track}:${assignment.lessonId}`,
@@ -69,6 +70,7 @@ function buildTodayTasks(plan: DailyPlan, roadmap: Stage[]): DailyTask[] {
       category: "study",
       isDone: assignment.completed,
       track: assignment.track,
+      stageTitle,
       lessonId: assignment.lessonId,
     };
   });

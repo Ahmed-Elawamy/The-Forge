@@ -10,13 +10,11 @@ import type { DailyTask } from "@/types/shared";
 function trackLabel(track: DailyTask["track"]) {
   switch (track) {
     case "frontend":
-      return "Frontend";
-    case "algorithms":
-      return "Algorithms";
-    case "data-structures":
-      return "Data Structures";
+      return "Current Frontend";
+    case "foundation":
+      return "Current Foundation";
     case "problem-solving":
-      return "Problem Solving";
+      return "Daily";
   }
 }
 
@@ -30,31 +28,37 @@ function TaskRow({
   onContinue: (task: DailyTask) => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface-raised/70 px-3 py-3 transition-colors hover:bg-surface-hover">
-      <button
-        type="button"
-        onClick={() => void onToggle(task)}
-        disabled={task.isDone}
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
-          task.isDone ? "border-success bg-success text-canvas" : "border-border text-transparent hover:border-brand"
-        }`}
-        aria-label={`Mark ${task.title} as complete`}
-        aria-pressed={task.isDone}
-      >
-        {task.isDone ? <CheckCircle2 className="h-3 w-3" /> : <Circle className="h-3 w-3 opacity-0" />}
-      </button>
-
-      <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-tertiary">
-          {trackLabel(task.track)}
-        </div>
-        <div className="truncate text-sm font-medium text-ink-primary">{task.title}</div>
+    <div className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-raised/70 px-4 py-4 transition-colors hover:bg-surface-hover">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-tertiary">
+        {trackLabel(task.track)}
+      </div>
+      <div className="text-sm font-medium text-ink-secondary mb-1">
+        {task.track === "problem-solving" ? "Problem Solving" : task.stageTitle}
       </div>
 
-      <Button type="button" variant="ghost" size="sm" onClick={() => void onContinue(task)}>
-        Continue
-        <ChevronRight className="h-4 w-4" />
-      </Button>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void onToggle(task)}
+          disabled={task.isDone}
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
+            task.isDone ? "border-success bg-success text-canvas" : "border-border text-transparent hover:border-brand"
+          }`}
+          aria-label={`Mark ${task.title} as complete`}
+          aria-pressed={task.isDone}
+        >
+          {task.isDone ? <CheckCircle2 className="h-3 w-3" /> : <Circle className="h-3 w-3 opacity-0" />}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-ink-primary">{task.title}</div>
+        </div>
+
+        <Button type="button" variant="ghost" size="sm" onClick={() => void onContinue(task)}>
+          Continue
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
     </div>
   );
 }

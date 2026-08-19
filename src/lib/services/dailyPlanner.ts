@@ -1,7 +1,8 @@
 import { addDaysToDate, getTodayDateStr } from "@/features/roadmap/utils/roadmapEngine";
-import type { DailyAssignment, DailyPlan, DailyTask, Lesson, Stage } from "@/types/shared";
+import { getSuperTrack } from "@/features/roadmap/data/roadmapBuilder";
+import type { DailyAssignment, DailyPlan, DailyTask, Lesson, Stage, SuperTrack } from "@/types/shared";
 
-const DAILY_TRACKS: DailyTask["track"][] = ["frontend", "algorithms", "data-structures", "problem-solving"];
+const DAILY_TRACKS: SuperTrack[] = ["frontend", "foundation", "problem-solving"];
 
 type LessonCursor = {
   stageId: string;
@@ -13,11 +14,11 @@ function isRoadmapCompleted(lesson: Lesson) {
   return lesson.status === "completed" || lesson.status === "needs-review";
 }
 
-function getTrackLessons(roadmap: Stage[], track: DailyTask["track"]): LessonCursor[] {
+function getTrackLessons(roadmap: Stage[], track: SuperTrack): LessonCursor[] {
   const lessons: LessonCursor[] = [];
 
   for (const stage of roadmap) {
-    if (stage.track !== track) continue;
+    if (getSuperTrack(stage.id) !== track) continue;
 
     for (const module of stage.modules) {
       for (const lesson of module.lessons) {
@@ -37,6 +38,10 @@ function findLessonIndex(sequence: LessonCursor[], lessonId: string) {
   return sequence.findIndex((cursor) => cursor.lesson.id === lessonId);
 }
 
+function isSkippable(lesson: Lesson): boolean {
+  return lesson.status === "completed" || lesson.status === "needs-review" || lesson.status === "locked";
+}
+
 function selectNextLesson(sequence: LessonCursor[], previousLessonId: string | null | undefined) {
   const previousIndex = previousLessonId ? findLessonIndex(sequence, previousLessonId) : -1;
   const startIndex = previousIndex >= 0 ? previousIndex + 1 : 0;
@@ -53,7 +58,7 @@ function selectNextLesson(sequence: LessonCursor[], previousLessonId: string | n
 
 function selectInitialLesson(sequence: LessonCursor[]) {
   for (const cursor of sequence) {
-    if (!isRoadmapCompleted(cursor.lesson)) {
+    if (!isSkippable(cursor.lesson)) {
       return cursor;
     }
   }
@@ -119,6 +124,6 @@ export function normalizeDailyPlan(plan: DailyPlan): DailyPlan {
   };
 }
 
-export function getTrackLessonsForPlan(roadmap: Stage[], track: DailyTask["track"]) {
+export function getTrackLessonsForPlan(roadmap: Stage[], track: SuperTrack) {
   return getTrackLessons(roadmap, track);
 }

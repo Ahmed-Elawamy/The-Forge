@@ -92,18 +92,30 @@ function taskLessonIds(tasks) {
         return acc;
     }, {
         frontend: "",
-        algorithms: "",
-        "data-structures": "",
+        foundation: "",
         "problem-solving": "",
     });
 }
 function buildRoadmapWithCompletedFrontendLesson(lessonIdToComplete) {
     const roadmap = cloneRoadmap();
-    const lesson = getLessonById(roadmap, lessonIdToComplete);
-    if (!lesson)
-        throw new Error("Missing lesson to complete");
-    lesson.status = "completed";
-    lesson.completionPercentage = 100;
+    // Also mark all preceding lessons as completed so recalculateRoadmap
+    // doesn't re-lock this lesson due to unmet prerequisites.
+    const frontendSequence = getTrackLessonIds(roadmap, "frontend");
+    const targetIndex = frontendSequence.indexOf(lessonIdToComplete);
+    for (let i = 0; i <= targetIndex; i++) {
+        const id = frontendSequence[i];
+        if (!id)
+            continue;
+        const lesson = getLessonById(roadmap, id);
+        if (!lesson)
+            continue;
+        lesson.status = "completed";
+        lesson.completionPercentage = 100;
+        lesson.workflow?.forEach((step) => {
+            step.status = "completed";
+            step.completionPercentage = 100;
+        });
+    }
     return roadmap;
 }
 (0, node_test_1.beforeEach)(async () => {
@@ -136,8 +148,7 @@ function buildRoadmapWithCompletedFrontendLesson(lessonIdToComplete) {
     const day2Ids = taskLessonIds(day2.todayTasks);
     strict_1.default.notDeepEqual(day2Ids, day1Ids);
     strict_1.default.notEqual(day2Ids.frontend, day1Ids.frontend);
-    strict_1.default.notEqual(day2Ids.algorithms, day1Ids.algorithms);
-    strict_1.default.notEqual(day2Ids["data-structures"], day1Ids["data-structures"]);
+    strict_1.default.notEqual(day2Ids.foundation, day1Ids.foundation);
     strict_1.default.notEqual(day2Ids["problem-solving"], day1Ids["problem-solving"]);
 });
 (0, node_test_1.test)("The same planningDate preserves the same assignments", async () => {

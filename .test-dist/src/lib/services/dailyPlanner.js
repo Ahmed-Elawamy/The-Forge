@@ -5,14 +5,15 @@ exports.advanceDailyPlan = advanceDailyPlan;
 exports.normalizeDailyPlan = normalizeDailyPlan;
 exports.getTrackLessonsForPlan = getTrackLessonsForPlan;
 const roadmapEngine_1 = require("@/features/roadmap/utils/roadmapEngine");
-const DAILY_TRACKS = ["frontend", "algorithms", "data-structures", "problem-solving"];
+const roadmapBuilder_1 = require("@/features/roadmap/data/roadmapBuilder");
+const DAILY_TRACKS = ["frontend", "foundation", "problem-solving"];
 function isRoadmapCompleted(lesson) {
     return lesson.status === "completed" || lesson.status === "needs-review";
 }
 function getTrackLessons(roadmap, track) {
     const lessons = [];
     for (const stage of roadmap) {
-        if (stage.track !== track)
+        if ((0, roadmapBuilder_1.getSuperTrack)(stage.id) !== track)
             continue;
         for (const module of stage.modules) {
             for (const lesson of module.lessons) {
@@ -29,6 +30,9 @@ function getTrackLessons(roadmap, track) {
 function findLessonIndex(sequence, lessonId) {
     return sequence.findIndex((cursor) => cursor.lesson.id === lessonId);
 }
+function isSkippable(lesson) {
+    return lesson.status === "completed" || lesson.status === "needs-review" || lesson.status === "locked";
+}
 function selectNextLesson(sequence, previousLessonId) {
     const previousIndex = previousLessonId ? findLessonIndex(sequence, previousLessonId) : -1;
     const startIndex = previousIndex >= 0 ? previousIndex + 1 : 0;
@@ -44,7 +48,7 @@ function selectNextLesson(sequence, previousLessonId) {
 }
 function selectInitialLesson(sequence) {
     for (const cursor of sequence) {
-        if (!isRoadmapCompleted(cursor.lesson)) {
+        if (!isSkippable(cursor.lesson)) {
             return cursor;
         }
     }
